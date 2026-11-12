@@ -1,17 +1,26 @@
 /* eslint-disable react-refresh/only-export-components */
 import { prepareClientCacheVersion } from "@/lib/client-cache-version";
+import {
+  TitleBar,
+  TITLE_BAR_OFFSET,
+  useTitleBarOverlayColors,
+} from "@/shell/TitleBar";
 import { StrictMode, Suspense, lazy, useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "./ui/index.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./ui/i18n/i18n";
 import { isElectron } from "@/lib/electron";
+import { isEmbeddedAuthFrame } from "@/lib/embedded-frame";
+import { captureAppReturn } from "@/lib/app-return";
+import { rememberViewLink, resumeViewLink } from "@/lib/view-link-resume";
 import { getEmbeddedServerFailure } from "@/lib/embedded-server-status";
 import { Toaster } from "@/components/sonner";
 import {
   Auth,
   getStoredAuth,
   clearStoredAuth,
+  storeAuth,
   markDesktopManualLogout,
   clearDesktopManualLogout,
 } from "@/auth/Auth";
@@ -30,6 +39,9 @@ import {
 } from "@/plugin-host/loader";
 import { settledPromise } from "@/plugin-host/plugin-store";
 import { resetShellBridge } from "@/plugin-host/shell-bridge";
+import { loadLook, resetLook } from "@/look/look-store";
+import { resetPluginThemes } from "@/look/theme-registry";
+import { resetPluginLayouts } from "@/look/layout-registry";
 import { preloadPermissions } from "@/hooks/use-permissions";
 import { getUserPreferences } from "@/api/open-tabs-api";
 import { standaloneViewFor } from "@/shell/tab-registry";
@@ -84,6 +96,15 @@ function FullscreenApp() {
   }
 }
 
+/**
+ * A signed-out browser gets the normal login for a full-screen link and comes
+ * back to it afterwards. The desktop app and the embedded sign-in frames
+ * hand a login to their own shell, so they keep the bare view.
+ */
+function signsInForViewLink(): boolean {
+  return !isElectron() && !isEmbeddedAuthFrame();
+}
+
 function FullscreenAppGate() {
   const { t } = useTranslation();
   const [ready, setReady] = useState(false);
@@ -109,7 +130,16 @@ function FullscreenAppGate() {
         if (!cancelled) setReady(true);
       })
       .catch(() => {
-        if (!cancelled) setAuthFailed(true);
+        if (cancelled) return;
+        if (signsInForViewLink()) {
+          rememberViewLink();
+          window.history.replaceState(
+            {},
+            document.title,
+            window.location.pathname,
+          );
+        }
+        setAuthFailed(true);
       });
 
     return () => {
@@ -118,7 +148,7 @@ function FullscreenAppGate() {
   }, []);
 
   if (authFailed) {
-    return <FullscreenApp />;
+    return signsInForViewLink() ? <App /> : <FullscreenApp />;
   }
 
   if (!ready) {
@@ -136,9 +166,14 @@ function FullscreenAppGate() {
 }
 
 function App() {
+  // Keeps the window controls the system draws in the colors of the theme.
+  useTitleBarOverlayColors();
   const stored = getStoredAuth();
+  // A sign in for the mobile app always shows the login form, so the app gets
+  // its own fresh session.
+  const [appReturn] = useState(captureAppReturn);
   const [phase, setPhase] = useState<Phase>(
-    stored?.loggedIn ? "verifying" : "idle-auth",
+    stored?.loggedIn && !appReturn ? "verifying" : "idle-auth",
   );
   const [authUsername, setAuthUsername] = useState(stored?.username ?? "");
   const [verifyRetryCount, setVerifyRetryCount] = useState(0);
@@ -172,7 +207,12 @@ function App() {
     if (phase !== "verifying") return;
     appReadyPromise
       .then(() => getUserInfo())
-      .then(async () => {
+      .then(async (info) => {
+        // The stored name can be an earlier account, after a switch or rename.
+        if (info.username) {
+          setAuthUsername(info.username);
+          storeAuth(info.username);
+        }
         if (isElectron()) {
           try {
             const token = await getCurrentToken();
@@ -181,6 +221,7 @@ function App() {
             // Non-fatal: WebSocket connections will fall back to cookie auth
           }
         }
+        if (resumeViewLink()) return;
         setPhase("loading-app");
         await Promise.all([
           startPluginRuntime()
@@ -188,6 +229,7 @@ function App() {
             .then(() => settledPromise()),
           preloadPermissions(),
           getUserPreferences().catch(() => undefined),
+          loadLook(),
         ]);
         await enterApp();
       })
@@ -262,6 +304,10 @@ function App() {
   function handleLogin(u: string) {
     loggingOutRef.current = false;
     clearDesktopManualLogout();
+    if (resumeViewLink()) {
+      setPhase("loading-app");
+      return;
+    }
     setAuthUsername(u);
     setPhase("loading-app");
     void (async () => {
@@ -271,12 +317,10 @@ function App() {
           .then(() => settledPromise()),
         preloadPermissions(),
         getUserPreferences().catch(() => undefined),
+        loadLook(),
       ]);
       await enterApp();
     })();
-    if (isElectron()) {
-      window.electronAPI?.startC2SAutoStartTunnels?.().catch(() => {});
-    }
   }
 
   function handleLogout(options?: LogoutOptions) {
@@ -296,6 +340,9 @@ function App() {
     // should survive into the next session.
     void stopPluginRuntime();
     resetShellBridge();
+    resetLook();
+    resetPluginThemes();
+    resetPluginLayouts();
     clearStoredAuth();
     localStorage.removeItem("jwt");
     if (isElectron() && options?.manual) {
@@ -334,10 +381,17 @@ function App() {
 
   const { t } = useTranslation();
   const isTransitioning = phase === "fading-in" || phase === "fading-out";
+  // The desktop app draws a title bar on top of the window, so everything
+  // below it starts lower. The bar sets the offset only while it shows.
+  const titleBarOffset = TITLE_BAR_OFFSET;
 
   if (phase === "verifying" || phase === "loading-app") {
     return (
-      <div className="fixed inset-0 flex items-center justify-center bg-background">
+      <div
+        className="fixed inset-0 flex items-center justify-center bg-background"
+        style={{ paddingTop: titleBarOffset }}
+      >
+        <TitleBar />
         <div className="flex flex-col items-center gap-4">
           <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
           <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
@@ -348,8 +402,13 @@ function App() {
 
   return (
     <>
+      <TitleBar />
+
       {isTransitioning && (
-        <div className="fixed inset-0 z-0 flex items-center justify-center bg-background">
+        <div
+          className="fixed inset-0 z-0 flex items-center justify-center bg-background"
+          style={{ paddingTop: titleBarOffset }}
+        >
           <div className="flex flex-col items-center gap-4">
             <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
             <p className="text-sm text-muted-foreground">
@@ -380,6 +439,7 @@ function App() {
               style={{
                 opacity: appOpacity,
                 pointerEvents: phase === "idle-app" ? "auto" : "none",
+                paddingTop: titleBarOffset,
               }}
             >
               <Suspense fallback={null}>
@@ -396,6 +456,7 @@ function App() {
           style={{
             opacity: authOpacity,
             pointerEvents: phase === "idle-auth" ? "auto" : "none",
+            paddingTop: titleBarOffset,
           }}
         >
           <Auth onLogin={handleLogin} />

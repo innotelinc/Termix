@@ -9,10 +9,12 @@ import {
   formatBytes,
   formatCount,
   groupChanges,
+  kindsOf,
   matchesQuery,
   mergeReleaseNotes,
   mergePlugins,
   orderByRisk,
+  pageOf,
   pluginSource,
   pluginStatus,
   reportIssueUrl,
@@ -61,8 +63,7 @@ function entry(
     pinnedVersion: null,
     autoUpdate: false,
     bundled: true,
-    installCount: null,
-    installCountSource: null,
+    downloads: null,
     ...overrides,
   };
 }
@@ -81,6 +82,14 @@ describe("mergePlugins", () => {
       inRegistry: true,
       status: "running",
     });
+  });
+
+  it("says whether the linked server decides an installed plugin", () => {
+    const rows = mergePlugins(
+      [summary({ managedByServer: true })],
+      [entry({ id: "other" })],
+    );
+    expect(rows.map((row) => row.managedByServer)).toEqual([true, false]);
   });
 
   it("lists registry plugins that are not installed with the latest capabilities", () => {
@@ -125,6 +134,22 @@ describe("mergePlugins", () => {
     );
   });
 
+  it("offers no update for a plugin a linked desktop leaves to its server", () => {
+    const [row] = mergePlugins(
+      [summary({ enabled: false, state: "disabled", runsOnServer: true })],
+      [entry()],
+    );
+    expect(row).toMatchObject({ status: "server", updateAvailable: false });
+  });
+
+  it("offers no update or review for a disabled plugin", () => {
+    const [row] = mergePlugins(
+      [summary({ enabled: false, state: "disabled" })],
+      [entry({ addedCapabilities: ["host:read"] })],
+    );
+    expect(row.updateAvailable).toBe(false);
+  });
+
   it("keeps installed plugins when the registry is unreachable", () => {
     const rows = mergePlugins([summary()], null);
     expect(rows).toHaveLength(1);
@@ -140,6 +165,10 @@ describe("pluginStatus", () => {
       "disabled",
     );
     expect(pluginStatus(summary())).toBe("running");
+    expect(pluginStatus(summary({ state: "safe-mode" }))).toBe("safeMode");
+    expect(pluginStatus(summary({ state: "failed", runsOnServer: true }))).toBe(
+      "server",
+    );
   });
 });
 
@@ -224,9 +253,9 @@ describe("popularity", () => {
     const rows = mergePlugins(
       [],
       [
-        entry({ id: "a", name: "A", installed: false, installCount: 5 }),
-        entry({ id: "b", name: "B", installed: false, installCount: null }),
-        entry({ id: "c", name: "C", installed: false, installCount: 90 }),
+        entry({ id: "a", name: "A", installed: false, downloads: 5 }),
+        entry({ id: "b", name: "B", installed: false, downloads: null }),
+        entry({ id: "c", name: "C", installed: false, downloads: 90 }),
       ],
     );
     expect(sortPlugins(rows, "popular").map((r) => r.id)).toEqual([
@@ -481,5 +510,77 @@ describe("betas", () => {
         lastError: null,
       }),
     ).toBeNull();
+  });
+});
+
+describe("plugin kinds", () => {
+  it("joins installed contributions with the registry list", () => {
+    const [row] = mergePlugins(
+      [summary({ contributes: { tabs: [{}] } as never })],
+      [entry({ contributes: ["layouts"] })],
+    );
+    expect(row.kinds.sort()).toEqual(["layouts", "tabs"]);
+  });
+
+  it("counts only the kinds worth filtering by", () => {
+    const rows = mergePlugins(
+      [],
+      [
+        entry({ id: "a", installed: false, contributes: ["layouts", "uses"] }),
+        entry({ id: "b", installed: false, contributes: ["layouts", "tabs"] }),
+      ],
+    );
+    expect(kindsOf(rows)).toEqual([
+      { kind: "layouts", count: 2 },
+      { kind: "tabs", count: 1 },
+    ]);
+  });
+});
+
+describe("unsupported plugins", () => {
+  it("marks a listed plugin with no release this build runs", () => {
+    const [row] = mergePlugins(
+      [],
+      [
+        entry({
+          installed: false,
+          latestVersion: null,
+          versions: [
+            {
+              version: "1.0.0",
+              compatible: false,
+              needsTermix: ">=26.11.0",
+              capabilities: [],
+              size: 1,
+            },
+          ],
+        }),
+      ],
+    );
+    expect(row.unsupported).toBe(true);
+    expect(row.needsTermix).toBe(">=26.11.0");
+  });
+
+  it("leaves a runnable plugin alone", () => {
+    const [row] = mergePlugins([], [entry({ installed: false })]);
+    expect(row.unsupported).toBe(false);
+    expect(row.needsTermix).toBeNull();
+  });
+});
+
+describe("pageOf", () => {
+  const rows = Array.from({ length: 50 }, (_, i) => i);
+
+  it("slices one page", () => {
+    expect(pageOf(rows, 2, 24)).toEqual({
+      items: rows.slice(24, 48),
+      page: 2,
+      pages: 3,
+    });
+  });
+
+  it("clamps a page past the end", () => {
+    expect(pageOf(rows, 9, 24).page).toBe(3);
+    expect(pageOf([], 4, 24)).toEqual({ items: [], page: 1, pages: 1 });
   });
 });

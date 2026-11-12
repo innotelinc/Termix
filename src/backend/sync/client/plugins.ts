@@ -4,13 +4,17 @@
  * For every plugin in "mirror" mode, the server decides: a plugin installed
  * there is installed here, on or off to match, with the capabilities an
  * admin granted it there. Plugins marked "local" are left to the desktop and
- * "server" ones never run on a linked desktop.
+ * "server" ones never run on a linked desktop. A user plugin no key trusted
+ * here signed is only ever switched off; the desktop's admin turns it on.
  */
 
 import fs from "fs";
 import path from "path";
 import semver from "semver";
-import type { PluginDesktopMode } from "@termix-ssh/plugin-sdk/manifest";
+import {
+  resolvePluginDesktopMode,
+  type PluginDesktopMode,
+} from "@termix-ssh/plugin-sdk/manifest";
 import { syncLogger } from "../../utils/logger.js";
 import { sendCoreAlert } from "../../notify/core-notify.js";
 import {
@@ -21,6 +25,10 @@ import {
   unloadPlugin,
 } from "../../plugins/index.js";
 import { getPluginsDir } from "../../plugins/paths.js";
+import {
+  isLocallyTrustedPluginKey,
+  setSyncedRegistryKeys,
+} from "../../plugins/registries.js";
 import type { LoadedPlugin } from "../../plugins/loader.js";
 import {
   createCurrentPluginPermissionGrantRepository,
@@ -54,6 +62,14 @@ export function lastRemotePlugins(): RemotePlugin[] {
 async function isEnabledLocally(pluginId: string): Promise<boolean> {
   const record = await createCurrentPluginRepository().findById(pluginId);
   return record?.state === "enabled";
+}
+
+/**
+ * Signed by a key this desktop trusts on its own. A key the server sent
+ * would let the server's admin sign anything, so it does not count.
+ */
+function vouchedHere(local: LoadedPlugin): boolean {
+  return !!local.signedBy && isLocallyTrustedPluginKey(local.signedBy);
 }
 
 const PLUGIN_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
@@ -111,6 +127,10 @@ async function replaceWithDownload(
   if (previous) await unloadPlugin(pluginId);
   try {
     const installed = await installPluginArtifact(file);
+    // Approval belongs to the reviewed version, regardless of remote metadata.
+    if (wasEnabled && installed.source === "user" && !vouchedHere(installed)) {
+      await setPluginEnabled(pluginId, false);
+    }
     await fs.promises.rm(backup, { force: true });
     await fs.promises.rm(`${backup}.sig`, { force: true });
     return installed;
@@ -154,7 +174,7 @@ async function matchGrants(plugin: RemotePlugin): Promise<void> {
   if (!local || local.source !== "user") return;
   // Grants are only copied for code a trusted key signed. Anything else the
   // desktop's own admin has to review, as with any plugin dropped on disk.
-  if (!local.signedBy) return;
+  if (!vouchedHere(local)) return;
   const declared = new Set(local.manifest.capabilities);
   const wanted = new Set(plugin.granted.filter((cap) => declared.has(cap)));
   const existing = await repository.listByPlugin(plugin.id);
@@ -195,7 +215,7 @@ async function alertUnsigned(plugin: RemotePlugin): Promise<void> {
   alertedVersions.add(key);
   await sendCoreAlert({
     title: "Review a feature from your server",
-    body: `${plugin.name} (${plugin.version}) was copied from your server but is not signed, so it stays off here until you turn it on.`,
+    body: `${plugin.name} (${plugin.version}) was copied from your server but is not signed by a key this app trusts, so it stays off here until you turn it on.`,
     severity: "warning",
     category: "termix.sync.unsigned_plugin",
     dedupeKey: `sync:${key}`,
@@ -210,7 +230,9 @@ async function mirrorOne(link: SyncLink, plugin: RemotePlugin): Promise<void> {
   }
   const { loader } = getPluginRuntime();
   let local = loader.get(plugin.id);
-  const mode = local?.manifest.desktop ?? plugin.desktop ?? "mirror";
+  const mode = local
+    ? resolvePluginDesktopMode(local.manifest)
+    : (plugin.desktop ?? "mirror");
 
   if (mode === "server") {
     if (local && (await isEnabledLocally(plugin.id))) {
@@ -238,17 +260,27 @@ async function mirrorOne(link: SyncLink, plugin: RemotePlugin): Promise<void> {
         await alertOlderDesktop(plugin);
         throw error;
       }
-      if (wasEnabled) await setPluginEnabled(plugin.id, true);
+      if (wasEnabled && local.source === "bundled") {
+        await setPluginEnabled(plugin.id, true);
+      }
     } else if (newer) {
       await alertOlderDesktop(plugin);
     }
     if (!local) return;
   } else if (plugin.enabled || local) {
+    // A newer server copy replaces an older shipped one. The loader still
+    // checks the signature and that the version is newer.
+    const olderShipped =
+      local?.source === "bundled" &&
+      local.state !== "activating" &&
+      plugin.artifact &&
+      semver.valid(plugin.version) !== null &&
+      semver.gt(plugin.version, local.manifest.version);
     const outdated =
       !local ||
       local.source !== "user" ||
       local.manifest.version !== plugin.version;
-    if (outdated && (!local || local.source === "user")) {
+    if (outdated && (!local || local.source === "user" || olderShipped)) {
       const wasEnabled = local ? await isEnabledLocally(plugin.id) : false;
       const downloaded = await download(link, plugin);
       local = await replaceWithDownload(
@@ -262,19 +294,19 @@ async function mirrorOne(link: SyncLink, plugin: RemotePlugin): Promise<void> {
       }
     }
     await matchGrants(plugin);
-    // Unsigned code is only ever switched off from here, never on.
-    if (!local.signedBy) {
-      const enabledHere = await isEnabledLocally(plugin.id);
-      if (!plugin.enabled && enabledHere) {
-        await setPluginEnabled(plugin.id, false);
-      } else if (plugin.enabled && !enabledHere) {
-        await alertUnsigned(plugin);
-      }
-      return;
-    }
   }
 
   if (!local) return;
+  // Remote metadata cannot confer bundled trust on a locally loaded user plugin.
+  if (local.source === "user" && !vouchedHere(local)) {
+    const enabledHere = await isEnabledLocally(plugin.id);
+    if (!plugin.enabled && enabledHere) {
+      await setPluginEnabled(plugin.id, false);
+    } else if (plugin.enabled && !enabledHere) {
+      await alertUnsigned(plugin);
+    }
+    return;
+  }
   if (plugin.enabled !== (await isEnabledLocally(plugin.id))) {
     await setPluginEnabled(plugin.id, plugin.enabled);
   } else if (plugin.enabled && local.state !== "active") {
@@ -283,16 +315,20 @@ async function mirrorOne(link: SyncLink, plugin: RemotePlugin): Promise<void> {
 }
 
 export async function mirrorPlugins(link: SyncLink): Promise<void> {
-  const { plugins } = await remoteJson<{ plugins: RemotePlugin[] }>(
-    link,
-    "/sync/v2/plugins",
-  );
+  const { serialized } = await import("../../plugins/manage.js");
+  const { plugins, registryKeys } = await remoteJson<{
+    plugins: RemotePlugin[];
+    registryKeys?: unknown[];
+  }>(link, "/sync/v2/plugins");
+  // Before any download: a plugin from a custom registry needs its key.
+  await setSyncedRegistryKeys(Array.isArray(registryKeys) ? registryKeys : []);
   lastRemote = plugins;
   const remoteIds = new Set(plugins.map((plugin) => plugin.id));
 
   for (const plugin of plugins) {
     try {
-      await mirrorOne(link, plugin);
+      // Share the consent/enable lock so an update cannot swap code mid-approval.
+      await serialized(() => mirrorOne(link, plugin));
     } catch (error) {
       syncLogger.warn("Could not match a feature to the server", {
         operation: "sync_plugin_mirror",
@@ -305,15 +341,20 @@ export async function mirrorPlugins(link: SyncLink): Promise<void> {
   // A plugin the server no longer has is switched off here. Its data stays.
   for (const local of getPluginRuntime().loader.list()) {
     if (remoteIds.has(local.id) || local.source !== "user") continue;
-    if ((local.manifest.desktop ?? "mirror") !== "mirror") continue;
+    if (resolvePluginDesktopMode(local.manifest) !== "mirror") continue;
     if (await isEnabledLocally(local.id)) {
       await setPluginEnabled(local.id, false).catch(() => {});
     }
   }
 }
 
-/** Whether a plugin's on/off state belongs to the linked server. */
+/**
+ * Whether a plugin's on/off state belongs to the linked server. Code no key
+ * trusted here vouches for is the desktop's own admin's call to turn on.
+ */
 export function isServerManaged(pluginId: string): boolean {
   const local = getPluginRuntime().loader.get(pluginId);
-  return (local?.manifest.desktop ?? "mirror") !== "local";
+  const mode = local ? resolvePluginDesktopMode(local.manifest) : "mirror";
+  if (mode !== "mirror") return mode === "server";
+  return local?.source !== "user" || vouchedHere(local);
 }

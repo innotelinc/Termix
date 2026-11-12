@@ -1,7 +1,9 @@
 import { CircleSlash } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/button";
+import { LoadingState } from "@/components/loading-state";
 import { usePermissions } from "@/hooks/use-permissions";
+import { pluginName } from "@/lib/plugin-i18n";
 import { OPEN_PLUGINS_EVENT } from "@/plugins/open-plugins";
 import { usePluginStore } from "./plugin-store";
 import { unregisteredViewStatus, type ViewKind } from "./view-ownership";
@@ -27,16 +29,15 @@ export function PluginViewPlaceholder({
   usePluginStore();
   const { has } = usePermissions();
   const { status, owner } = unregisteredViewStatus(kind, viewId);
-  const name = owner?.summary.name ?? viewId;
+  const name = owner ? pluginName(t, owner.summary) : viewId;
 
   if (status === "loading") {
     return (
-      <div
-        className="flex h-full w-full items-center justify-center"
-        aria-label={t("plugins.runtime.loading", { name })}
-      >
-        <div className="size-5 rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground/70 animate-spin" />
-      </div>
+      <LoadingState
+        compact={compact}
+        label={t("plugins.runtime.loading", { name })}
+        className={compact ? undefined : "h-full w-full"}
+      />
     );
   }
 

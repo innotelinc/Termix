@@ -4,6 +4,7 @@ import { readStatusColorScheme } from "@/hooks/use-status-color-scheme";
 import { enabledHostProtocols } from "@/sidebar/host-protocols";
 import { useHostActions } from "@/sidebar/host-contributions";
 import { tabTypeForActivity, useTabTypes } from "@/shell/tab-registry";
+import { useCompanionDefs } from "@/shell/companions";
 import { getExtension, useExtensions } from "./extension-registry";
 import { useTranslation as useI18nTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -48,6 +49,8 @@ import { invokeAction } from "@/shell/action-registry";
 import { useSshAuthProviders } from "@/hooks/useSshAuthProviders";
 import { useActionSlot } from "@/hooks/use-action-slot";
 import { usePluginComponent } from "./component-registry";
+import { themeMode, useThemes } from "@/look/theme-registry";
+import { usePluginShell } from "@/shell/controller/plugin-shell";
 import {
   getLiveHostStatus,
   useOptionalHostStatusEntry,
@@ -179,6 +182,8 @@ export function toHostRecord(host: ShellHost): PluginHostRecord {
     authType: host.authType,
     credentialId: host.credentialId,
     overrideCredentialUsername: host.overrideCredentialUsername,
+    hasPassword: host.hasPassword,
+    hasSudoPassword: host.hasSudoPassword,
     connectionType: host.connectionType,
     connectionOrigin: host.connectionOrigin,
     enableSsh: host.enableSsh,
@@ -249,10 +254,12 @@ export const pluginHostBridge: PluginHostBridge = {
   useSettings(pluginId, scope, hostId) {
     const numericHostId =
       hostId === undefined ? undefined : Number.parseInt(String(hostId), 10);
+    const key = `${pluginId}|${scope}|${numericHostId ?? ""}`;
     const [state, setState] = useState<{
+      key: string;
       values: Record<string, unknown>;
       loaded: boolean;
-    }>({ values: {}, loaded: false });
+    }>({ key, values: {}, loaded: false });
 
     useEffect(() => {
       let cancelled = false;
@@ -260,10 +267,15 @@ export const pluginHostBridge: PluginHostBridge = {
       const read = () =>
         SETTINGS_READERS[scope](pluginId, numericHostId)
           .then((values) => {
-            if (!cancelled) setState({ values, loaded: true });
+            if (!cancelled) setState({ key, values, loaded: true });
           })
           .catch(() => {
-            if (!cancelled) setState((prev) => ({ ...prev, loaded: true }));
+            if (!cancelled)
+              setState((prev) =>
+                prev.key === key
+                  ? { ...prev, loaded: true }
+                  : { key, values: {}, loaded: true },
+              );
           });
       void read();
       // Saved from the settings page, which keeps its own copy of the form.
@@ -278,7 +290,7 @@ export const pluginHostBridge: PluginHostBridge = {
         cancelled = true;
         window.removeEventListener(PLUGIN_SETTINGS_CHANGED_EVENT, onChanged);
       };
-    }, [pluginId, scope, numericHostId]);
+    }, [pluginId, scope, numericHostId, key]);
 
     const save = useCallback(
       async (values: Record<string, unknown>) => {
@@ -287,12 +299,21 @@ export const pluginHostBridge: PluginHostBridge = {
           values,
           numericHostId,
         );
-        setState({ values: saved, loaded: true });
+        setState({ key, values: saved, loaded: true });
       },
-      [pluginId, scope, numericHostId],
+      [pluginId, scope, numericHostId, key],
     );
 
-    return useMemo<SettingsState>(() => ({ ...state, save }), [state, save]);
+    // Values read for another host or scope are never shown for this one.
+    const current = state.key === key;
+    return useMemo<SettingsState>(
+      () => ({
+        values: current ? state.values : {},
+        loaded: current && state.loaded,
+        save,
+      }),
+      [current, state, save],
+    );
   },
 
   useHost(hostId) {
@@ -337,15 +358,13 @@ export const pluginHostBridge: PluginHostBridge = {
 
   useTheme() {
     const { theme } = useTheme();
-    if (theme === "light") return { theme: "light" };
-    if ((theme as string) === "system" && typeof window !== "undefined") {
-      return {
-        theme: window.matchMedia?.("(prefers-color-scheme: light)").matches
-          ? "light"
-          : "dark",
-      };
-    }
-    return { theme: "dark" };
+    // Re-render when plugin themes arrive, since they carry their mode.
+    useThemes();
+    return { theme: themeMode(theme) };
+  },
+
+  useShell() {
+    return usePluginShell(usePluginScope());
   },
 
   toast: {
@@ -400,6 +419,17 @@ export const pluginHostBridge: PluginHostBridge = {
   },
 
   useHostActions: () => useHostActions() as unknown as HostActionContribution[],
+
+  useCompanions: (tabType) => {
+    const defs = useCompanionDefs();
+    return defs
+      .filter((def) => !def.tabTypes?.length || def.tabTypes.includes(tabType))
+      .map((def) => ({
+        id: def.id,
+        titleKey: def.titleKey ?? def.id,
+        icon: def.icon as never,
+      }));
+  },
 
   useActivityTypes: () => {
     const defs = useTabTypes();

@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { SectionCard } from "@/components/section-card";
 import { DocsLink } from "@/components/docs-link";
 import { PluginIcon } from "@/lib/plugin-icon";
+import { pluginName } from "@/lib/plugin-i18n";
 import { type PluginSummary } from "@/api/plugins-api";
 import { useInstalledPlugins } from "@/hooks/use-installed-plugins";
 import { usePluginScope } from "@/plugin-host/scope";
@@ -65,7 +66,7 @@ export function HostPluginSections({
   if (plugins.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col">
       {plugins.map((plugin) => (
         <HostPluginSection
           key={plugin.id}
@@ -141,13 +142,15 @@ function HostPluginSection({
 
   return (
     <SectionCard
-      title={plugin.name}
+      title={pluginName(t, plugin)}
       icon={<PluginIcon name={plugin.icon} className="size-3.5" />}
       action={<DocsLink href={plugin.docs} />}
     >
       {!running && (
         <div className="my-3 border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
-          {t("settings.featureUnavailable", { name: plugin.name })}
+          {t("settings.featureUnavailable", {
+            name: pluginName(t, plugin),
+          })}
         </div>
       )}
 

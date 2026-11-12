@@ -46,6 +46,8 @@ function fixturePlugin(manifest: Record<string, unknown> = {}): string {
   writeFile(dir, "migrations/mysql/0001_init.sql", "SELECT 1;\n");
   writeFile(dir, "README.md", "# Fixture\n");
   writeFile(dir, "icon.svg", "<svg/>\n");
+  writeFile(dir, "LICENSE", "Apache-2.0\n");
+  writeFile(dir, "NOTICE", "Third-party notices\n");
   writeFile(dir, "src/backend/index.ts", "left out of the archive\n");
   return dir;
 }
@@ -91,6 +93,8 @@ describe("termix-plugin pack", () => {
 
     const names = await entries(file);
     expect(names).toEqual([
+      "LICENSE",
+      "NOTICE",
       "README.md",
       "dist/backend.js",
       "dist/frontend.js",
@@ -136,5 +140,31 @@ describe("termix-plugin pack", () => {
       /manifest is not valid/,
     );
     expect(fs.readdirSync(out)).toEqual([]);
+  });
+});
+
+describe("termix-plugin pack themes", () => {
+  it("ships the CSS files the manifest's themes declare", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const dir = fixturePlugin({
+      capabilities: ["ui:theme"],
+      contributes: {
+        themes: [
+          {
+            id: "paper",
+            label: "Paper",
+            mode: "light",
+            css: "styles/paper.css",
+          },
+        ],
+      },
+    });
+    writeFile(dir, "styles/paper.css", ".paper { --background: #fff; }\n");
+    writeFile(dir, "styles/draft.css", ".draft {}\n");
+    const file = await pack({ cwd: dir, args: ["--out", tempDir("t-")] });
+    const names = await entries(file);
+    expect(names).toContain("styles/paper.css");
+    expect(names).not.toContain("styles/draft.css");
   });
 });

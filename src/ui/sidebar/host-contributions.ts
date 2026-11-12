@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { useEffect, type ComponentType } from "react";
 import type { Host } from "@/types/ui-types";
 import { byOrderThenId, createRegistry } from "@/lib/registry";
 import type { TabShellCallbacks } from "@/shell/tab-registry";
@@ -37,13 +37,34 @@ export interface HostActionDef {
   }[];
 }
 
+/** A problem a plugin wants shown as the host row's one status dot. */
+export interface HostDot {
+  tone: "bad" | "warn";
+  label: string;
+}
+
+/** Calls a plugin's dot hook and passes the answer up to the dot group. */
+export type HostDotReporter = ComponentType<{
+  host: Host;
+  report: (dot: HostDot | null) => void;
+}>;
+
 export interface HostBadgeDef {
   id: string;
   pluginId?: string;
   when: (host: Host) => boolean;
-  component: ComponentType<{ host: Host }>;
+  /** Drawn as is. Leave out when the badge is only a dot. */
+  component?: ComponentType<{ host: Host }>;
+  /** Merged with every other dot into one dot on the row. */
+  dot?: HostDotReporter;
   order?: number;
 }
+
+/** The dot or stripe on a host row that shows its status. */
+export type HostStatusIndicatorDef = HostBadgeDef;
+
+/** A button in the host editor's toolbar. */
+export type HostEditorToolbarItemDef = HostBadgeDef;
 
 export interface HostContextMenuItemDef {
   id: string;
@@ -57,6 +78,9 @@ export interface HostContextMenuItemDef {
 
 const actions = createRegistry<HostActionDef>(byOrderThenId);
 const badges = createRegistry<HostBadgeDef>(byOrderThenId);
+const statusIndicators = createRegistry<HostStatusIndicatorDef>(byOrderThenId);
+const editorToolbarItems =
+  createRegistry<HostEditorToolbarItemDef>(byOrderThenId);
 const menuItems = createRegistry<HostContextMenuItemDef>(byOrderThenId);
 
 export const registerHostAction = actions.register;
@@ -69,6 +93,10 @@ export function actionOrder(action: HostActionDef): number {
 export const listHostActions = actions.list;
 export const registerHostBadge = badges.register;
 export const useHostBadges = badges.useList;
+export const registerHostStatusIndicator = statusIndicators.register;
+export const useHostStatusIndicators = statusIndicators.useList;
+export const registerHostEditorToolbarItem = editorToolbarItems.register;
+export const useHostEditorToolbarItems = editorToolbarItems.useList;
 export const registerHostContextMenuItem = menuItems.register;
 export const useHostContextMenuItems = menuItems.useList;
 
@@ -101,8 +129,38 @@ export function defaultConnectAction(
   )[0];
 }
 
+/** Turns a plugin's dot hook into a component the dot group can mount. */
+export function hostDotReporter(
+  useDot: (host: Host) => HostDot | null,
+): HostDotReporter {
+  return function HostDotReport({ host, report }) {
+    const dot = useDot(host);
+    const tone = dot?.tone;
+    const label = dot?.label ?? "";
+    useEffect(() => {
+      report(tone ? { tone, label } : null);
+    }, [tone, label, report]);
+    useEffect(() => () => report(null), [report]);
+    return null;
+  };
+}
+
 export function hostBadgesFor(all: HostBadgeDef[], host: Host): HostBadgeDef[] {
   return all.filter((badge) => safeWhen(badge.when, host));
+}
+
+export function hostStatusIndicatorsFor(
+  all: HostStatusIndicatorDef[],
+  host: Host,
+): HostStatusIndicatorDef[] {
+  return all.filter((item) => safeWhen(item.when, host));
+}
+
+export function hostEditorToolbarItemsFor(
+  all: HostEditorToolbarItemDef[],
+  host: Host,
+): HostEditorToolbarItemDef[] {
+  return all.filter((item) => safeWhen(item.when, host));
 }
 
 export function hostMenuItemsFor(
@@ -125,5 +183,7 @@ export function runHostAction(
 export function resetHostContributions(): void {
   actions.reset();
   badges.reset();
+  statusIndicators.reset();
+  editorToolbarItems.reset();
   menuItems.reset();
 }

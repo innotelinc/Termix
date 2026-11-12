@@ -22,10 +22,12 @@ export const TOPICS = {
   hostSessionStatus: "host.session.status",
   /** A generic named internal event (host_deleted, user_login, ...). */
   internalEvent: "internal.event",
-  /** A host's status dot changed (hosts/status/host-status-service.ts). */
+  /** A host's status dot changed (the host status provider). */
   hostStatus: "host.status",
   /** A host's key was accepted again after it changed. */
   hostKeyUpdated: "host.key.updated",
+  /** A host was added and anything inventorying hosts should pick it up. */
+  hostCreated: "host.created",
   /** A host's connection details changed and pollers should re-read them. */
   hostUpdated: "host.updated",
   /** A host was deleted and any poller holding it should drop it. */

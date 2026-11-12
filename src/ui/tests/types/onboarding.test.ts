@@ -38,8 +38,18 @@ describe("onboarding seen map", () => {
   });
 
   it("legacy seen covers every core step at launch", () => {
-    expect(Object.keys(LEGACY_SEEN).sort()).toEqual(
-      Object.keys(CORE_ONBOARDING_STEPS).sort(),
+    // Steps added later stay out so upgraded users still see them.
+    // preset and appearance moved to a plugin but stay in LEGACY_SEEN.
+    const addedLater = ["desktop-updates"];
+    const movedOut = ["preset", "appearance"];
+    expect(
+      Object.keys(LEGACY_SEEN)
+        .filter((key) => !movedOut.includes(key))
+        .sort(),
+    ).toEqual(
+      Object.keys(CORE_ONBOARDING_STEPS)
+        .filter((key) => !addedLater.includes(key))
+        .sort(),
     );
   });
 });

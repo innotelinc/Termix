@@ -14,7 +14,10 @@ import type {
   PluginSshHost,
 } from "@termix-ssh/plugin-sdk/backend";
 import type { PluginManifest } from "@termix-ssh/plugin-sdk/manifest";
-import { PluginSshInteractionError } from "@termix-ssh/plugin-sdk/backend";
+import {
+  LoginMethodError,
+  PluginSshInteractionError,
+} from "@termix-ssh/plugin-sdk/backend";
 import {
   assertCapability,
   capabilityRefused,
@@ -25,6 +28,9 @@ import {
 import { getActor, getActorSessionId } from "./actor.js";
 import type { DisposableBag } from "./disposables.js";
 import { redactHostSecrets } from "./ctx-hosts.js";
+import { issueUserToken } from "./ctx-users.js";
+import { hostStatus } from "./host-status-provider.js";
+import { probeHost } from "./ctx-probe.js";
 import {
   getSshAuthProvider,
   listSshAuthProviders,
@@ -35,9 +41,12 @@ import { classifyKeyboardInteractive } from "../hosts/connect/keyboard-interacti
 import { ensureCoreSshAuthProviders } from "../hosts/connect/core-providers.js";
 import {
   getLoginMethod,
+  listSecondFactors,
   registerLoginMethod,
   registerSecondFactor,
 } from "../auth/registry.js";
+import { provideAuthPolicy } from "../auth/policy.js";
+import { provideSshTransport } from "../hosts/connect/transport-providers.js";
 import type { VerifiedIdentity } from "../auth/types.js";
 import type {
   MutableConnectConfig,
@@ -223,11 +232,7 @@ export function createPluginSsh({ manifest, bag, audit }: Deps): PluginSsh {
   const reportLogin = (host: number | PluginSshHost) => {
     const hostId = typeof host === "number" ? host : lookup(host)?.host.id;
     if (!Number.isInteger(hostId) || hostId <= 0) return;
-    void import("../hosts/status/host-status-service.js")
-      .then(({ hostStatusService }) =>
-        hostStatusService.reportLogin(hostId, { ok: true }),
-      )
-      .catch(() => {});
+    hostStatus.reportLogin(hostId, { ok: true });
   };
 
   /** Checks, connects and audits one new connection. */
@@ -261,6 +266,7 @@ export function createPluginSsh({ manifest, bag, audit }: Deps): PluginSsh {
         userId,
         purpose: purposeOf(options),
         profile: profileOf(options),
+        origin: pluginId,
         timeoutMs: options?.timeoutMs,
         prompt: options?.prompt,
         overrides: options?.overrides as Partial<MutableConnectConfig>,
@@ -289,12 +295,48 @@ export function createPluginSsh({ manifest, bag, audit }: Deps): PluginSsh {
     }
   };
 
-  const poolKey = (pool: string, host: PluginSshHost) =>
-    `${pool}:${host.userId}:${host.ip}:${host.port}:${host.username}${
+  // Per plugin and acting user: a pooled connection skips auth, so a shared
+  // host's recipient must never reuse the owner's or another user's.
+  const keyFor = (pool: string, host: PluginSshHost, actor: string) =>
+    `${pool}:${pluginId}:${actor}:${host.userId}:${host.ip}:${host.port}:${host.username}${
       host.useSocks5 ? `:socks5:${host.socks5Host}:${host.socks5Port}` : ""
     }`;
+  const poolKey = (pool: string, host: PluginSshHost) => {
+    let actor = "";
+    try {
+      actor = userFor(host);
+    } catch {
+      // no acting user, the key still names the plugin and host
+    }
+    return keyFor(pool, host, actor);
+  };
 
   return {
+    transports: {
+      provide: (provider) => {
+        if (!declared.includes("ssh:transport")) {
+          throw capabilityRefused(pluginId, "ssh:transport");
+        }
+        const remove = provideSshTransport(pluginId, provider);
+        void audit(
+          "ssh_transport_provide",
+          `${pluginId} carries host connections`,
+          {
+            success: true,
+          },
+        );
+        const drop = bag.add(remove, "ssh transport");
+        return () => {
+          drop();
+          remove();
+        };
+      },
+    },
+    probe: async (hostId, probeOptions) => {
+      await assertCapability(pluginId, "ssh:connect", declared);
+      if (!Number.isInteger(hostId) || hostId <= 0) return false;
+      return probeHost(hostId, probeOptions);
+    },
     connect: async (host, options) => {
       const connection = await connectOnce(host, options);
       return {
@@ -303,6 +345,33 @@ export function createPluginSsh({ manifest, bag, audit }: Deps): PluginSsh {
         host: connection.host,
         dispose: connection.dispose,
       };
+    },
+
+    exec: async (host, command, execOptions) => {
+      const connection = await connectOnce(host, {
+        ...execOptions,
+        purpose: execOptions?.purpose ?? "exec",
+        timeoutMs: undefined,
+      });
+      const details = `${describeHost(host)}: command run`;
+      try {
+        const { runExec } = await import("./ctx-ssh-exec.js");
+        const result = await runExec(
+          connection.client as never,
+          command,
+          execOptions,
+        );
+        await audit("ssh_exec", details, { success: true });
+        return result;
+      } catch (error) {
+        await audit("ssh_exec", details, {
+          success: false,
+          errorMessage: error instanceof Error ? error.message : String(error),
+        });
+        throw error;
+      } finally {
+        connection.dispose();
+      }
     },
 
     withConnection: async (host, options, fn) => {
@@ -315,7 +384,37 @@ export function createPluginSsh({ manifest, bag, audit }: Deps): PluginSsh {
         userId,
       );
       remember(resolved, resolved, userId);
-      const key = poolKey(options.pool, resolved as PluginSshHost);
+      // A reused connection skips the connect pipeline, so ask the connect
+      // policy on every use or an expired grant would keep working.
+      const { assertConnectAllowed, ConnectPolicyError } =
+        await import("../hosts/connect-policy.js");
+      try {
+        await assertConnectAllowed({
+          userId,
+          hostId: resolved.id,
+          protocol: "ssh",
+          purpose: String(purposeOf(options)),
+          profile: profileOf(options),
+          interactive: false,
+          origin: pluginId,
+        });
+      } catch (error) {
+        if (!(error instanceof ConnectPolicyError)) throw error;
+        const { SshConnectError } =
+          await import("../hosts/connect/connect-host.js");
+        throw new SshConnectError({
+          status: "error",
+          code: error.code,
+          message: error.message,
+          ...(error.result.requestTab
+            ? { requestTab: error.result.requestTab }
+            : {}),
+          ...(error.result.requestKind
+            ? { requestKind: error.result.requestKind }
+            : {}),
+        });
+      }
+      const key = keyFor(options.pool, resolved as PluginSshHost, userId);
       poolKeys.set(key, resolved.id);
       const { withConnection } =
         await import("../hosts/ssh-connection-pool.js");
@@ -424,6 +523,7 @@ export function createPluginSsh({ manifest, bag, audit }: Deps): PluginSsh {
         serverHostId: options.serverHostId,
         log: options.log,
         interactive: options.interactive,
+        origin: pluginId,
         hostKeySocket: (options.hostKeySocket ?? null) as never,
       });
       await audit("ssh_prepare", describeHost(host), {
@@ -825,6 +925,8 @@ export function createPluginAuth({ manifest, bag, audit }: Deps): PluginAuth {
         getActor() === userId ? getActorSessionId() : undefined,
       );
       await createCurrentTrustedDeviceRepository().deleteByUserId(userId);
+      // The session that set it up may have been a setup only one.
+      await createCurrentSessionRepository().clearRestrictionForUser(userId);
       await audit("auth_factor_enrolled", `${factorId} for ${userId}`, {
         success: true,
       });
@@ -901,5 +1003,106 @@ export function createPluginAuth({ manifest, bag, audit }: Deps): PluginAuth {
         await import("../database/repositories/factory.js");
       return createCurrentUserAuthRepository().countUsersForProvider(provider);
     },
+    identities: {
+      list: async (userId) => {
+        await granted();
+        const { createCurrentUserAuthRepository } =
+          await import("../database/repositories/factory.js");
+        const rows =
+          await createCurrentUserAuthRepository().listIdentitiesForUser(userId);
+        return rows.map((row) => ({
+          provider: row.providerId,
+          subject: row.subject,
+          email: row.email,
+        }));
+      },
+      link: async (userId, identity) => {
+        await granted();
+        const { createCurrentUserAuthRepository } =
+          await import("../database/repositories/factory.js");
+        const repository = createCurrentUserAuthRepository();
+        const held = await repository.findIdentity(
+          identity.provider,
+          identity.subject,
+        );
+        if (held?.userId === userId) return;
+        if (held) {
+          throw new LoginMethodError(
+            "This sign in is linked to another account",
+            409,
+            "identity_in_use",
+          );
+        }
+        const own = await repository.listIdentitiesForUser(userId);
+        if (own.some((row) => row.providerId === identity.provider)) {
+          throw new LoginMethodError(
+            "This account is already linked to this provider",
+            409,
+            "provider_linked",
+          );
+        }
+        await repository.linkIdentity({
+          userId,
+          providerId: identity.provider,
+          subject: identity.subject,
+          email: identity.email ?? null,
+        });
+        void audit(
+          "auth_identity_linked",
+          `${identity.provider} for ${userId}`,
+          {
+            success: true,
+          },
+        );
+      },
+      unlink: async (userId, provider) => {
+        await granted();
+        const { createCurrentUserAuthRepository, createCurrentUserRepository } =
+          await import("../database/repositories/factory.js");
+        const repository = createCurrentUserAuthRepository();
+        const own = await repository.listIdentitiesForUser(userId);
+        const user = await createCurrentUserRepository().findById(userId);
+        if (
+          !user?.passwordHash &&
+          !own.some((row) => row.providerId !== provider)
+        ) {
+          throw new LoginMethodError(
+            "Set a password before unlinking your only sign in",
+            409,
+            "last_login",
+          );
+        }
+        if ((await repository.unlinkProviderForUser(userId, provider)) > 0) {
+          void audit("auth_identity_unlinked", `${provider} for ${userId}`, {
+            success: true,
+          });
+        }
+      },
+    },
+    issueUserToken: (userId, options) =>
+      issueUserToken(manifest, userId, options),
+
+    policy: {
+      provide: (provider) => {
+        if (!declared.includes("auth:policy")) {
+          throw capabilityRefused(pluginId, "auth:policy");
+        }
+        const remove = provideAuthPolicy(pluginId, provider);
+        void audit("auth_policy_provide", `${pluginId} sets login rules`, {
+          success: true,
+        });
+        const drop = bag.add(remove, "login policy");
+        return () => {
+          drop();
+          remove();
+        };
+      },
+    },
+
+    listSecondFactors: () =>
+      listSecondFactors().map((factor) => ({
+        id: factor.id,
+        pluginId: factor.pluginId,
+      })),
   };
 }

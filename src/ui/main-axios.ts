@@ -8,7 +8,7 @@ import axios, {
 import { toast } from "sonner";
 import i18n from "i18next";
 import { getBasePath } from "@/lib/base-path";
-import { isElectron } from "@/lib/electron";
+import { isElectron, localBackendPort } from "@/lib/electron";
 import { clearTermixSessionStorage } from "@/shell/TabContext";
 import type { SSHHost } from "@/types/index";
 
@@ -603,7 +603,7 @@ function getApiUrl(path: string, defaultPort: number): string {
   if (electronMode) {
     // The desktop app always talks to its embedded backend. The server it
     // may be linked to is reached through createRemoteOriginApiInstance.
-    return `http://localhost:${defaultPort}${path}`;
+    return `http://localhost:${localBackendPort()}${path}`;
   } else if (devMode) {
     if (!import.meta.env.VITE_API_HOST) {
       return `/__termix_api/${defaultPort}${path}`;
@@ -676,6 +676,18 @@ function initializeApiInstances() {
 
   // Authentication API (port 30001)
   authApi = createApiInstance(getApiUrl("", 30001), "AUTH");
+  const healthApi = authApi;
+  dbHealthMonitor.setReachabilityProbe(() =>
+    healthApi
+      .get("/health", {
+        timeout: 5000,
+        __silentRetry: true,
+      } as AxiosRequestConfigExtended)
+      .then(
+        () => true,
+        () => false,
+      ),
+  );
 
   // RBAC API (port 30001)
   rbacApi = createApiInstance(getApiUrl("", 30001), "RBAC");
@@ -877,14 +889,17 @@ export {
   getSSHHosts,
   createSSHHost,
   updateSSHHost,
-  bulkImportSSHHosts,
-  importSSHConfigHosts,
   bulkUpdateSSHHosts,
   reorderSSHHosts,
+  getFolderDeviceAuth,
+  getHostDeviceAuth,
+  getHostPolicy,
+  setFolderDeviceAuth,
+  setHostDeviceAuth,
+  type DeviceLogin,
+  type HostPolicy,
   deleteSSHHost,
   getSSHHostById,
-  exportSSHHostWithCredentials,
-  exportAllSSHHosts,
   testProxyConnection,
 } from "@/api/ssh-host-management-api";
 
@@ -913,6 +928,9 @@ export {
   updateLogLevel,
   getSessionTimeout,
   updateSessionTimeout,
+  getHttpsSettings,
+  updateHttpsSettings,
+  type HttpsSettings,
 } from "@/api/settings-api";
 
 // ============================================================================
@@ -1221,7 +1239,9 @@ export {
   updateRegistrationAllowed,
   getExternalAutoProvision,
   updateExternalAutoProvision,
+  getCredentialStorage,
   getSecondFactorAfterExternalLogin,
+  updateCredentialStorage,
   updateSecondFactorAfterExternalLogin,
   updatePasswordLoginAllowed,
   getPasswordResetAllowed,
@@ -1280,12 +1300,6 @@ export {
   deleteAllHostsInFolder,
   renameCredentialFolder,
   reorderCredentials,
-  detectKeyType,
-  detectPublicKeyType,
-  validateKeyPair,
-  generatePublicKeyFromPrivate,
-  generateKeyPair,
-  deployCredentialToHost,
 } from "@/api/credentials-api";
 
 // ============================================================================
@@ -1322,6 +1336,8 @@ export {
   revokeHostAccess,
   getHostAuthOverride,
   setHostAuthOverride,
+  getFolderAuthOverride,
+  setFolderAuthOverride,
   getPermissionsCatalog,
   getSharedHosts,
 } from "@/api/rbac-api";

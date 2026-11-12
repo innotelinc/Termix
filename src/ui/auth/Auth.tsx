@@ -1,9 +1,11 @@
 /* eslint-disable react-refresh/only-export-components */
 import {
+  isEmbeddedAuthFrame,
   isInElectronWebView,
   isInMobileWebView,
   type EmbeddedFrameWindow,
 } from "@/lib/embedded-frame";
+import { handOffToApp, pendingAppReturn } from "@/lib/app-return";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Button } from "@/components/button";
 import { Input } from "@/components/input";
@@ -42,6 +44,7 @@ import {
 import {
   challengeSecondFactor,
   getLoginMethods,
+  getRememberDeviceAllowed,
   startLoginRedirect,
   submitLoginMethod,
   verifySecondFactor,
@@ -52,6 +55,7 @@ import {
 import { useLoginMethods, useSecondFactors } from "@/plugin-host/auth-registry";
 import { startPreLoginPlugins } from "@/plugin-host/loader";
 import { Checkbox } from "@/components/checkbox";
+import { LoadingState } from "@/components/loading-state";
 import { useBranding } from "@/contexts/BrandingContext";
 import { BrandPanel, CompactBrand } from "./auth-bits";
 import {
@@ -59,50 +63,13 @@ import {
   normalizeLanguageCode,
   rememberLoginLanguage,
 } from "@/i18n/i18n";
+import { LANGUAGES } from "@/i18n/languages";
 import {
   removeSilentSigninFromSearch,
   shouldTriggerSilentSignin,
 } from "./silent-signin";
 import { Select2 } from "@/components/select2";
 import { cn } from "@/lib/utils";
-
-const LANGUAGES = [
-  { code: "en", label: "English" },
-  { code: "af", label: "Afrikaans" },
-  { code: "ar", label: "العربية" },
-  { code: "bn", label: "বাংলা" },
-  { code: "bg", label: "Български" },
-  { code: "ca", label: "Català" },
-  { code: "zh-CN", label: "中文 (简体)" },
-  { code: "zh-TW", label: "中文 (繁體)" },
-  { code: "cs", label: "Čeština" },
-  { code: "da", label: "Dansk" },
-  { code: "nl", label: "Nederlands" },
-  { code: "fi", label: "Suomi" },
-  { code: "fr", label: "Français" },
-  { code: "de", label: "Deutsch" },
-  { code: "el", label: "Ελληνικά" },
-  { code: "he", label: "עברית" },
-  { code: "hi", label: "हिन्दी" },
-  { code: "hu", label: "Magyar" },
-  { code: "id", label: "Indonesia" },
-  { code: "it", label: "Italiano" },
-  { code: "ja", label: "日本語" },
-  { code: "ko", label: "한국어" },
-  { code: "no", label: "Norsk" },
-  { code: "pl", label: "Polski" },
-  { code: "pt-PT", label: "Português (PT)" },
-  { code: "pt-BR", label: "Português (BR)" },
-  { code: "ro", label: "Română" },
-  { code: "ru", label: "Русский" },
-  { code: "sr", label: "Српски" },
-  { code: "es-ES", label: "Español" },
-  { code: "sv-SE", label: "Svenska" },
-  { code: "th", label: "ไทย" },
-  { code: "tr", label: "Türkçe" },
-  { code: "uk", label: "Українська" },
-  { code: "vi", label: "Tiếng Việt" },
-];
 
 function LanguageRow({
   label,
@@ -174,11 +141,18 @@ function hasDesktopManualLogout() {
   return localStorage.getItem(DESKTOP_MANUAL_LOGOUT_KEY) === "true";
 }
 
-function storeAuth(username: string) {
+export function storeAuth(username: string) {
   localStorage.setItem(
     STORAGE_KEY,
     JSON.stringify({ loggedIn: true, username }),
   );
+}
+
+/** A browser login the mobile app asked for goes back to the app. */
+async function handOffLogin(token?: string | null): Promise<boolean> {
+  if (!pendingAppReturn() || isEmbeddedAuthFrame()) return false;
+  const value = token || (await getCurrentToken());
+  return handOffToApp(value ? { token: value } : { error: "no_token" });
 }
 
 type AuthView = "login" | "register" | "reset" | "second-factor" | "external";
@@ -201,6 +175,7 @@ function PasswordInput({
   disabled?: boolean;
   id?: string;
 }) {
+  const { t } = useTranslation();
   const [show, setShow] = useState(false);
   return (
     <div className="relative">
@@ -217,6 +192,7 @@ function PasswordInput({
         type="button"
         tabIndex={-1}
         onClick={() => setShow((o) => !o)}
+        aria-label={show ? t("common.hidePassword") : t("common.showPassword")}
         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
       >
         {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -269,6 +245,7 @@ export function Auth({ onLogin }: AuthProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [rememberAllowed, setRememberAllowed] = useState(true);
   const [rememberMe, setRememberMe] = useState(() => {
     try {
       return localStorage.getItem("rememberMe") === "true";
@@ -366,8 +343,9 @@ export function Auth({ onLogin }: AuthProps) {
     if (proxySigninHandledRef.current || isElectron()) return;
     proxySigninHandledRef.current = true;
     requestTrustedProxyLogin()
-      .then((result) => {
+      .then(async (result) => {
         if (!result.enabled || !result.success) return;
+        if (await handOffLogin()) return;
         storeAuth(result.username || "");
         onLogin(
           result.username || "",
@@ -432,6 +410,12 @@ export function Auth({ onLogin }: AuthProps) {
     void startPreLoginPlugins()
       .catch(() => {})
       .finally(() => setAuthPluginsLoading(false));
+    getRememberDeviceAllowed()
+      .then((allowed) => {
+        setRememberAllowed(allowed);
+        if (!allowed) setRememberMe(false);
+      })
+      .catch(() => {});
     getLoginMethods()
       .then((methods) => setAuthMethods(methods))
       .catch(() => setAuthMethods([]))
@@ -471,10 +455,11 @@ export function Auth({ onLogin }: AuthProps) {
         })
         .catch(() => {
           if (cancelled) return;
+          // Past the first few tries, show the error but keep checking, so
+          // the page moves on by itself once the server is back.
           if (attemptNumber >= maxAttempts) {
             setDbConnectionFailed(true);
             setDbHealthChecking(false);
-            return;
           }
           const delay = Math.min(500 * 2 ** attemptNumber, 5000);
           retryTimer = setTimeout(() => {
@@ -653,24 +638,27 @@ export function Auth({ onLogin }: AuthProps) {
         }
         return;
       }
-      getUserInfo()
-        .then((meRes) => {
-          storeAuth(meRes.username || "");
-          clearDesktopManualLogout();
-          onLogin(
-            meRes.username || "",
-            meRes.userId || undefined,
-            !!meRes.is_admin,
-          );
-          window.history.replaceState(
-            {},
-            document.title,
-            window.location.pathname,
-          );
-        })
-        .catch(() => {
-          toast.error(t("errors.failedUserInfo"));
-        });
+      void handOffLogin(urlParams.get("token")).then((handedOff) => {
+        if (handedOff) return;
+        getUserInfo()
+          .then((meRes) => {
+            storeAuth(meRes.username || "");
+            clearDesktopManualLogout();
+            onLogin(
+              meRes.username || "",
+              meRes.userId || undefined,
+              !!meRes.is_admin,
+            );
+            window.history.replaceState(
+              {},
+              document.title,
+              window.location.pathname,
+            );
+          })
+          .catch(() => {
+            toast.error(t("errors.failedUserInfo"));
+          });
+      });
     }
   }, [onLogin, t]);
 
@@ -774,6 +762,7 @@ export function Auth({ onLogin }: AuthProps) {
       setWebviewAuthSuccess(true);
       return;
     }
+    if (await handOffLogin(res?.token)) return;
     const meRes = await getUserInfo();
     const name =
       meRes.username || res.username || options.fallbackUsername || "";
@@ -1026,7 +1015,7 @@ export function Auth({ onLogin }: AuthProps) {
               );
               return;
             }
-            throw new Error(result.error || "Authentication failed");
+            throw new Error(result.error || t("errors.failedExternalLogin"));
           }
         }
         const authUrl = await startLoginRedirect(methodId, {
@@ -1054,6 +1043,7 @@ export function Auth({ onLogin }: AuthProps) {
       rememberMe,
       disabled: loading,
       username,
+      view: view === "external" ? ("external" as const) : ("password" as const),
       submit: (body: Record<string, unknown>, instanceId?: string) =>
         submitMethod(method.id, body, instanceId),
       startRedirect: (instanceId?: string) =>
@@ -1087,7 +1077,7 @@ export function Auth({ onLogin }: AuthProps) {
     if (!authMethodsLoaded || silentSigninHandledRef.current) return;
 
     // A login method may ask to start without a click (the sso plugin's
-    // silent sign-in setting); ?silent_signin asks for it once.
+    // silent sign-in setting); ?silentSignin asks for it once.
     const autoStart = externalMethods
       .filter((method) => method.kind === "redirect")
       .flatMap((method) =>
@@ -1138,7 +1128,9 @@ export function Auth({ onLogin }: AuthProps) {
               port: embeddedServerFailure.port,
             })
           : t("messages.embeddedServerPortInUseUnknownPort")
-        : t("messages.embeddedServerCrashed");
+        : embeddedServerFailure.reason === "old-database"
+          ? t("messages.embeddedServerOldDatabase")
+          : t("messages.embeddedServerCrashed");
 
     return (
       <div className="fixed inset-0 flex items-center justify-center bg-background p-6">
@@ -1165,11 +1157,7 @@ export function Auth({ onLogin }: AuthProps) {
     !isInElectronWebView() &&
     desktopAutoSessionDone === null
   ) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center bg-background">
-        <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
+    return <LoadingState className="fixed inset-0 bg-background" />;
   }
 
   if (webviewAuthSuccess || (isInElectronWebView() && webviewAuthSuccess))
@@ -1212,11 +1200,7 @@ export function Auth({ onLogin }: AuthProps) {
     );
 
   if (dbHealthChecking)
-    return (
-      <div className="fixed inset-0 flex items-center justify-center bg-background">
-        <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
+    return <LoadingState className="fixed inset-0 bg-background" />;
 
   if (localDesktopAuth)
     return (
@@ -1434,7 +1418,7 @@ export function Auth({ onLogin }: AuthProps) {
                         id="reset-user"
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
-                        placeholder="your_username"
+                        placeholder={t("placeholders.username")}
                         disabled={loading}
                       />
                     </Field>
@@ -1559,19 +1543,21 @@ export function Auth({ onLogin }: AuthProps) {
 
                 {view === "external" && (
                   <div className="flex flex-col gap-4">
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        id="rememberSSO"
-                        checked={rememberMe}
-                        onCheckedChange={(v) => setRememberMe(v === true)}
-                      />
-                      <label
-                        htmlFor="rememberSSO"
-                        className="text-xs text-muted-foreground cursor-pointer"
-                      >
-                        {t("auth.rememberMe")}
-                      </label>
-                    </div>
+                    {rememberAllowed && (
+                      <div className="flex items-center gap-2">
+                        <Checkbox
+                          id="rememberSSO"
+                          checked={rememberMe}
+                          onCheckedChange={(v) => setRememberMe(v === true)}
+                        />
+                        <label
+                          htmlFor="rememberSSO"
+                          className="text-xs text-muted-foreground cursor-pointer"
+                        >
+                          {t("auth.rememberMe")}
+                        </label>
+                      </div>
+                    )}
 
                     <div className="flex flex-col gap-3">
                       {externalMethods.map((method) =>
@@ -1591,7 +1577,7 @@ export function Auth({ onLogin }: AuthProps) {
                           id="login-user"
                           value={username}
                           onChange={(e) => setUsername(e.target.value)}
-                          placeholder="username"
+                          placeholder={t("placeholders.username")}
                           className="pl-8"
                           disabled={loading}
                           autoFocus
@@ -1607,20 +1593,24 @@ export function Auth({ onLogin }: AuthProps) {
                       />
                     </Field>
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Checkbox
-                          id="rememberMe"
-                          checked={rememberMe}
-                          onCheckedChange={(v) => setRememberMe(v === true)}
-                          disabled={loading}
-                        />
-                        <label
-                          htmlFor="rememberMe"
-                          className="text-xs text-muted-foreground cursor-pointer"
-                        >
-                          {t("auth.rememberMe")}
-                        </label>
-                      </div>
+                      {rememberAllowed ? (
+                        <div className="flex items-center gap-2">
+                          <Checkbox
+                            id="rememberMe"
+                            checked={rememberMe}
+                            onCheckedChange={(v) => setRememberMe(v === true)}
+                            disabled={loading}
+                          />
+                          <label
+                            htmlFor="rememberMe"
+                            className="text-xs text-muted-foreground cursor-pointer"
+                          >
+                            {t("auth.rememberMe")}
+                          </label>
+                        </div>
+                      ) : (
+                        <span />
+                      )}
                       {passwordResetAllowed && (
                         <button
                           type="button"
@@ -1661,7 +1651,7 @@ export function Auth({ onLogin }: AuthProps) {
                           id="reg-user"
                           value={username}
                           onChange={(e) => setUsername(e.target.value)}
-                          placeholder="choose_a_username"
+                          placeholder={t("placeholders.newUsername")}
                           className="pl-8"
                           disabled={loading}
                           autoFocus

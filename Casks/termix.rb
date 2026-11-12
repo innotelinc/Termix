@@ -1,6 +1,6 @@
 cask "termix" do
-  version "26.10.0"
-  sha256 "66a76a62fbea3306bdf35b0951e9b1200fd1a084a95b4fee9d40edd6e326e11a"
+  version "26.11.1"
+  sha256 "923ce662f5c03fe32671e1f3f93623e91818867cc03e327984ef5eca4256e1a0"
 
   url "https://github.com/Termix-SSH/Termix/releases/download/v#{version}/termix_macos_universal_dmg.dmg"
   name "Termix"
@@ -11,6 +11,8 @@ cask "termix" do
     url :url
     strategy :github_latest
   end
+
+  auto_updates true
 
   app "Termix.app"
 

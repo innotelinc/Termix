@@ -10,6 +10,7 @@ import {
 } from "react";
 import { scopeHostFields } from "./host-scope";
 import { useTranslation } from "react-i18next";
+import { pluginName } from "@/lib/plugin-i18n";
 import { getPluginRecord } from "./plugin-store";
 
 const PluginScopeContext = createContext<string | null>(null);
@@ -27,7 +28,8 @@ function CrashNotice({
   onRetry: () => void;
 }) {
   const { t } = useTranslation();
-  const name = getPluginRecord(pluginId)?.summary.name ?? pluginId;
+  const summary = getPluginRecord(pluginId)?.summary;
+  const name = summary ? pluginName(t, summary) : pluginId;
   return (
     <div className="flex flex-col items-center justify-center gap-2 p-4 text-center text-sm text-muted-foreground">
       <span>{t("plugins.runtime.crashed", { name })}</span>
@@ -106,6 +108,28 @@ export function withPluginScope<P extends object>(
       <PluginScope pluginId={pluginId}>
         <Inner {...scopeHostFields(props, pluginId)} />
       </PluginScope>
+    );
+  }
+  Scoped.displayName = `Plugin(${pluginId}:${Inner.displayName ?? Inner.name ?? "Component"})`;
+  return Scoped;
+}
+
+/**
+ * The plugin id for the hooks without the error boundary, for a component
+ * whose caller handles a crash itself (a layout, which the repair view takes
+ * over from).
+ */
+export function withPluginContext<P extends object>(
+  pluginId: string,
+  Inner: ComponentType<P>,
+): ComponentType<P> {
+  function Scoped(props: P) {
+    return (
+      <PluginScopeContext.Provider value={pluginId}>
+        <Suspense fallback={null}>
+          <Inner {...props} />
+        </Suspense>
+      </PluginScopeContext.Provider>
     );
   }
   Scoped.displayName = `Plugin(${pluginId}:${Inner.displayName ?? Inner.name ?? "Component"})`;

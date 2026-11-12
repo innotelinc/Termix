@@ -78,6 +78,22 @@ export interface PluginViewContribution {
   icon?: string;
 }
 
+export interface PluginLayoutContribution {
+  id: string;
+  label: string;
+  description?: string;
+  defaultTheme?: string;
+  default?: boolean;
+}
+
+export interface PluginThemeContribution {
+  id: string;
+  label: string;
+  mode: "light" | "dark";
+  css: string;
+  swatch?: { background: string; panel: string; text: string };
+}
+
 export interface PluginContributions {
   tabs?: PluginTabContribution[];
   panels?: PluginViewContribution[];
@@ -87,6 +103,8 @@ export interface PluginContributions {
   settings?: PluginSettingsContribution;
   permissions?: { name: string; titleKey: string; descriptionKey: string }[];
   uiPresets?: PluginUiPresets;
+  layouts?: PluginLayoutContribution[];
+  themes?: PluginThemeContribution[];
 }
 
 export {
@@ -219,8 +237,10 @@ export interface PluginSummary {
   name: string;
   version: string;
   enabled: boolean;
-  /** enabled | disabled | blocked | failed, or the loader's live state. */
+  /** enabled | disabled | blocked | failed | safe-mode, or the loader's live state. */
   state: string;
+  /** A linked desktop leaves this plugin to its server. */
+  runsOnServer?: boolean;
   contributes: PluginContributions | null;
   /** Lucide icon name from the manifest. */
   icon?: string;
@@ -234,6 +254,10 @@ export interface PluginSummary {
   assetVersion?: string | null;
   /** "en" plus the xx_YY names of shipped translations. */
   locales?: string[];
+  /** Cache key for the theme CSS files; null without themes. */
+  themeVersion?: string | null;
+  /** The app is drawn with this plugin by default; it cannot be uninstalled. */
+  defaultLook?: boolean;
 
   tier?: string;
   source?: string;
@@ -261,6 +285,8 @@ export interface PluginSummary {
   /** Environment variables the plugin reads. Admins only. */
   env?: PluginEnvVar[];
   signedBy?: string | null;
+  /** A linked server decides whether it runs here. Admins only. */
+  managedByServer?: boolean;
 }
 
 export async function getPlugins(): Promise<PluginSummary[]> {
@@ -282,6 +308,8 @@ export interface RegistryPluginVersion {
   /** A beta, offered only to plugins on the beta channel. */
   prerelease?: boolean;
   compatible: boolean;
+  /** The Termix range this version needs, when this build is too old. */
+  needsTermix?: string | null;
   capabilities: string[];
   publishedAt?: string;
   releaseNotesUrl?: string;
@@ -289,8 +317,14 @@ export interface RegistryPluginVersion {
   size: number;
 }
 
+export type RegistryTier = "official" | "community" | "custom";
+
 export interface RegistryPluginEntry {
   id: string;
+  /** Which registry this entry comes from. */
+  registryId?: string;
+  registryName?: string;
+  tier?: RegistryTier;
   name: string;
   description: string;
   author: string;
@@ -300,6 +334,8 @@ export interface RegistryPluginEntry {
   videoId?: string;
   features?: string[];
   docs?: string;
+  /** The manifest's contributes keys, like layouts or themes. */
+  contributes?: string[];
   versions: RegistryPluginVersion[];
   /** Newest release on the plugin's channel. */
   latestVersion: string | null;
@@ -313,9 +349,18 @@ export interface RegistryPluginEntry {
   pinnedVersion: string | null;
   autoUpdate: boolean;
   bundled: boolean;
-  /** Active installs when known, release downloads otherwise. */
-  installCount: number | null;
-  installCountSource: string | null;
+  /** How often the release files were downloaded, from the registry. */
+  downloads: number | null;
+}
+
+export interface RegistryListingSource {
+  id: string;
+  name: string;
+  tier: RegistryTier;
+  url: string;
+  lastCheckedAt: string | null;
+  error: string | null;
+  plugins: number;
 }
 
 export interface RegistryListing {
@@ -325,6 +370,7 @@ export interface RegistryListing {
     lastCheckedAt: string | null;
     error: string | null;
   };
+  registries?: RegistryListingSource[];
   managedByServer: boolean;
   plugins: RegistryPluginEntry[];
 }
@@ -373,7 +419,7 @@ export async function getPluginRegistry(
 /** `capabilities` is exactly what the consent prompt showed. */
 export async function installPlugin(
   pluginId: string,
-  options: { version?: string; capabilities: string[] },
+  options: { version?: string; capabilities: string[]; registryId?: string },
 ): Promise<{ id: string; version: string; state: string }> {
   try {
     const response = await rbacApi.post(
@@ -405,6 +451,61 @@ export async function updatePlugin(
   }
 }
 
+export interface CustomRegistryInfo {
+  id: string;
+  name: string;
+  url: string;
+  keyId: string;
+  enabled: boolean;
+  addedAt: string;
+}
+
+export interface RegistriesState {
+  managedByServer: boolean;
+  official: { id: string; url: string };
+  community: { id: string; url: string; enabled: boolean };
+  custom: CustomRegistryInfo[];
+}
+
+export interface RegistryPreview {
+  id: string;
+  name: string;
+  url: string;
+  keyId: string;
+  plugins: number;
+}
+
+export async function getRegistries(): Promise<RegistriesState> {
+  const response = await rbacApi.get("/plugins/registries");
+  return response.data;
+}
+
+export async function previewRegistry(url: string): Promise<RegistryPreview> {
+  const response = await rbacApi.post("/plugins/registries/preview", { url });
+  return response.data;
+}
+
+export async function addRegistry(
+  url: string,
+  keyId: string,
+): Promise<CustomRegistryInfo> {
+  const response = await rbacApi.post("/plugins/registries", { url, keyId });
+  return response.data;
+}
+
+export async function setRegistryEnabled(
+  id: string,
+  enabled: boolean,
+): Promise<void> {
+  await rbacApi.patch(`/plugins/registries/${encodeURIComponent(id)}`, {
+    enabled,
+  });
+}
+
+export async function removeRegistry(id: string): Promise<void> {
+  await rbacApi.delete(`/plugins/registries/${encodeURIComponent(id)}`);
+}
+
 export async function updateAllPlugins(): Promise<UpdateAllResult> {
   try {
     const response = await rbacApi.post("/plugins/update-all");
@@ -417,6 +518,15 @@ export async function updateAllPlugins(): Promise<UpdateAllResult> {
 export async function uninstallPlugin(pluginId: string): Promise<void> {
   try {
     await rbacApi.delete(pluginPath(pluginId));
+  } finally {
+    announcePluginsChanged();
+  }
+}
+
+/** Puts a bundled plugin back to the copy that shipped with this install. */
+export async function restoreBundledPlugin(pluginId: string): Promise<void> {
+  try {
+    await rbacApi.post(`${pluginPath(pluginId)}/restore-bundled`);
   } finally {
     announcePluginsChanged();
   }
@@ -437,10 +547,12 @@ export async function previewPluginState(
 export async function setPluginState(
   pluginId: string,
   enabled: boolean,
+  consent?: { version: string; capabilities: string[] },
 ): Promise<PluginStateChange> {
   try {
     const response = await rbacApi.patch(`${pluginPath(pluginId)}/state`, {
       enabled,
+      ...consent,
     });
     return response.data;
   } finally {
@@ -531,11 +643,24 @@ export interface PluginUploadPreview {
   features?: string[];
   capabilities: string[];
   replaces: string | null;
+  official?: boolean;
 }
 
-export async function uploadPlugin(file: Blob): Promise<PluginUploadPreview> {
+export async function uploadPlugin(
+  file: Blob,
+  signature?: string,
+): Promise<PluginUploadPreview> {
   const response = await rbacApi.post("/plugins/upload", file, {
-    headers: { "Content-Type": "application/octet-stream" },
+    headers: {
+      "Content-Type": "application/octet-stream",
+      ...(signature
+        ? {
+            "X-Termix-Plugin-Signature": btoa(
+              String.fromCharCode(...new TextEncoder().encode(signature)),
+            ),
+          }
+        : {}),
+    },
   });
   return response.data;
 }

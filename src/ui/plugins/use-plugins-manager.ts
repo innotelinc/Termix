@@ -25,6 +25,7 @@ import {
   type RegistryListing,
 } from "@/api/plugins-api";
 import { useConfirm } from "@/components/surface/surface-scope";
+import { pluginDescription, pluginName } from "@/lib/plugin-i18n";
 import { mergePlugins, uploadEntry, type PluginEntry } from "./plugin-model";
 import type { ConsentRequest } from "./PluginConsentPrompt";
 
@@ -109,9 +110,16 @@ export function usePluginsManager() {
       window.removeEventListener(DEVELOPER_MODE_CHANGED_EVENT, onChange);
   }, []);
 
+  // Named in the UI language once here, so lists, sorting, search, dialogs
+  // and toasts all show the same name.
   const plugins = useMemo(
-    () => mergePlugins(installed, registry?.plugins ?? null),
-    [installed, registry],
+    () =>
+      mergePlugins(installed, registry?.plugins ?? null).map((plugin) => ({
+        ...plugin,
+        name: pluginName(t, plugin),
+        description: pluginDescription(t, plugin),
+      })),
+    [installed, registry, t],
   );
 
   const run = useCallback(
@@ -138,6 +146,8 @@ export function usePluginsManager() {
       const info = readError(error, t("plugins.manager.errors.generic"));
       if (info.code === "MANAGED_BY_SERVER") {
         toast.error(t("plugins.manager.errors.managedByServer"));
+      } else if (info.code === "DEFAULT_LOOK") {
+        toast.error(t("plugins.manager.errors.defaultLook", { name }));
       } else if (info.code === "HAS_DEPENDENTS") {
         toast.error(
           t("plugins.manager.errors.hasDependents", {
@@ -183,6 +193,7 @@ export function usePluginsManager() {
           const result = await installPlugin(plugin.id, {
             version: version === plugin.latestVersion ? undefined : version,
             capabilities,
+            registryId: plugin.registryId ?? undefined,
           });
           if (result.state === "failed" || result.state === "blocked") {
             toast.error(
@@ -322,11 +333,17 @@ export function usePluginsManager() {
     [run, t, failToast],
   );
 
-  /** Reads a picked .tmxplug and asks for consent before anything loads. */
+  /**
+   * Reads a picked .tmxplug, with its .sig when one was picked too, and asks
+   * for consent before anything loads.
+   */
   const requestUpload = useCallback(
-    async (file: File) => {
+    async (file: File, signatureFile?: File) => {
       try {
-        const preview = await uploadPlugin(file);
+        const preview = await uploadPlugin(
+          file,
+          signatureFile ? await signatureFile.text() : undefined,
+        );
         setConsent({
           plugin: uploadEntry(preview),
           mode: "upload",
@@ -341,18 +358,42 @@ export function usePluginsManager() {
     [failToast],
   );
 
+  const doEnable = useCallback(
+    async (request: ConsentRequest) =>
+      run(request.plugin.id, async () => {
+        try {
+          const result = await setPluginState(request.plugin.id, true, {
+            version: request.version,
+            capabilities: request.capabilities,
+          });
+          if (result.state === "failed" || result.state === "blocked") {
+            toast.error(
+              t("plugins.manager.toast.failedToStart", {
+                name: request.plugin.name,
+              }),
+            );
+          }
+        } catch (error) {
+          failToast(error, "plugins.manager.errors.state", request.plugin.name);
+        }
+      }),
+    [run, t, failToast],
+  );
+
   const confirmConsent = useCallback(async () => {
     if (!consent) return;
     const request = consent;
     setConsent(null);
-    if (request.mode === "upload" && request.uploadToken) {
+    if (request.mode === "enable") {
+      await doEnable(request);
+    } else if (request.mode === "upload" && request.uploadToken) {
       await doInstallUpload(request);
     } else if (request.mode === "install") {
       await doInstall(request.plugin, request.version, request.capabilities);
     } else {
       await doUpdate(request.plugin, request.version, request.capabilities);
     }
-  }, [consent, doInstall, doUpdate, doInstallUpload]);
+  }, [consent, doInstall, doUpdate, doInstallUpload, doEnable]);
 
   const nameOf = useCallback(
     (id: string) => plugins.find((p) => p.id === id)?.name ?? id,
@@ -401,6 +442,15 @@ export function usePluginsManager() {
         failToast(error, "plugins.manager.errors.state", plugin.name);
         return;
       }
+      if (enable && registry?.managedByServer) {
+        setConsent({
+          plugin,
+          mode: "enable",
+          version: plugin.version!,
+          capabilities: plugin.capabilities,
+        });
+        return;
+      }
       await run(plugin.id, async () => {
         try {
           const result = await setPluginState(plugin.id, enable);
@@ -414,7 +464,7 @@ export function usePluginsManager() {
         }
       });
     },
-    [confirm, t, run, failToast, nameOf],
+    [confirm, t, run, failToast, nameOf, registry?.managedByServer],
   );
 
   const retry = useCallback(
@@ -585,6 +635,8 @@ export function usePluginsManager() {
     registryError,
     managedByServer: registry?.managedByServer ?? false,
     lastCheckedAt: registry?.registry.lastCheckedAt ?? null,
+    registries: registry?.registries ?? [],
+    reload: () => load(),
     busy,
     consent,
     setConsent,
