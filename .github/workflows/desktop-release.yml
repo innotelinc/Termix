@@ -4,7 +4,21 @@ name: Desktop release (fork)
 # signing accounts and publishing tokens. This fork builds the same Electron
 # artifacts on GitHub-hosted runners, unsigned, and publishes them as a fork
 # release. Use this workflow instead of the upstream Release workflow.
+#
+# Two ways to start it:
+#   - push a tag named innotel-v<version>  (for example innotel-v26.13.0)
+#   - run it by hand from the Actions tab
+#
+# Upstream tags are deliberately not triggers. Merging upstream means pushing
+# its tags too, and a plain "v*" trigger would then start a full desktop build
+# for every upstream release at once.
+#
+# Releases it creates are tagged v<version>-innotel.<run number>. Those do not
+# match the trigger pattern, so publishing can never start another build.
 on:
+  push:
+    tags:
+      - "innotel-v*"
   workflow_dispatch:
     inputs:
       build_type:
@@ -36,12 +50,12 @@ jobs:
   build:
     uses: ./.github/workflows/electron.yml
     with:
-      build_type: ${{ inputs.build_type }}
+      build_type: ${{ inputs.build_type || 'all' }}
       artifact_destination: file
 
   release:
     needs: build
-    if: ${{ inputs.publish_release }}
+    if: ${{ github.event_name == 'push' || inputs.publish_release }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -69,5 +83,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Termix ${version} desktop (Innotel build ${GITHUB_RUN_NUMBER})" \
-            --notes "Unsigned fork build of Termix ${version} for Windows, macOS and Linux, built from ${GITHUB_SHA} on GitHub-hosted runners. Upstream signing and notarization are not available in this fork; use these for testing and internal distribution."
+            --notes "Unsigned fork build of Termix ${version} for Windows, macOS and Linux, built from ${GITHUB_SHA} on GitHub-hosted runners. Upstream signing and notarization are not available in this fork; use these for testing and internal distribution. Started by ${GITHUB_REF_TYPE:-manual} ${GITHUB_REF_NAME:-dispatch}."
           find artifacts -type f -print0 | xargs -0 -r gh release upload "$tag" --clobber --repo "$GITHUB_REPOSITORY"

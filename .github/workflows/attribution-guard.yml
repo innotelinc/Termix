@@ -35,6 +35,29 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Fetch upstream history (provenance for the message rule)
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/Termix-SSH/Termix.git 2>/dev/null || \
+            git remote set-url upstream https://github.com/Termix-SSH/Termix.git
+          fetched=0
+          for attempt in 1 2 3; do
+            for branch in main master; do
+              if git fetch --no-tags --quiet upstream \
+                   "+refs/heads/${branch}:refs/remotes/upstream/${branch}"; then
+                echo "fetched upstream/${branch}"
+                fetched=1
+                break 2
+              fi
+            done
+            echo "upstream fetch failed (attempt ${attempt}/3)"
+            sleep 5
+          done
+          if [ "$fetched" -ne 1 ]; then
+            echo "::error::Could not fetch upstream history; cannot classify commits."
+            exit 1
+          fi
+
       - name: Guard self-test (the guard must still fire)
         run: |
           source .githooks/guard-lib
@@ -76,6 +99,24 @@ jobs:
           fi
 
           # ── Determine the commit range to scan ─────────────────────────
+          # Upstream history is exempt from the message rule. Merging upstream
+          # brings commits whose own messages credit their authors; a merge
+          # cannot rewrite them, and the fork must not be blocked by text it
+          # did not write. Only commits this fork authored are judged, and
+          # provenance comes from ref reachability, never from author
+          # identity, so who committed cannot change the verdict.
+          upstream_args=()
+          for ref in refs/remotes/upstream/main refs/remotes/upstream/master; do
+            if git rev-parse --verify --quiet "$ref" >/dev/null 2>&1; then
+              upstream_args=(--not "$ref")
+              break
+            fi
+          done
+          if [ "${#upstream_args[@]}" -eq 0 ]; then
+            echo "::error::Upstream history is unavailable; refusing to judge commits without it."
+            exit 1
+          fi
+
           if [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ]; then
             base="${PR_BASE:-}"; head="${PR_HEAD:-}"
           else
@@ -97,12 +138,12 @@ jobs:
             # case to the head-only scan instead, mirroring the tag-push path.
             if git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1 \
                && git merge-base --is-ancestor "${base}" "${head}" >/dev/null 2>&1; then
-              git log --format=%B "${base}..${head}" | guard_check_stream || fail=1
+              git log --format=%B "${base}..${head}" "${upstream_args[@]}" | guard_check_stream || fail=1
             else
               git log -1 --format=%B "$head" | guard_check_stream || fail=1
             fi
           else
-            git log --format=%B | guard_check_stream || fail=1
+            git log --format=%B "${upstream_args[@]}" | guard_check_stream || fail=1
           fi
 
           # ── 2. PR title + body (content check only) ───────────────────
