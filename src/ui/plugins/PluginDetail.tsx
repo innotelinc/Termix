@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   BookOpen,
   Bug,
+  Stethoscope,
   Check,
   Database,
   Download,
@@ -28,7 +29,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/select";
-import { getPluginData, type PluginDataSummary } from "@/api/plugins-api";
+import {
+  getPluginData,
+  type PluginDataSummary,
+  type PluginProvenance,
+} from "@/api/plugins-api";
 import {
   BetaBadge,
   CapabilityRow,
@@ -46,9 +51,11 @@ import {
   orderByRisk,
   reportIssueUrl,
   requestFeatureUrl,
+  safeExternalUrl,
   type PluginEntry,
 } from "./plugin-model";
 import { openPluginSettings } from "./open-plugins";
+import { openDiagnostics } from "@/diagnostics/open-diagnostics";
 import { hasSettingsPage } from "@/settings/settings-fields-util";
 import { PluginReleaseNotes, PluginVideo } from "./PluginReleaseNotes";
 import type { PluginsManager } from "./use-plugins-manager";
@@ -95,6 +102,8 @@ export function PluginDetail({
   const feedbackUrl = plugin.isBeta
     ? betaFeedbackUrl(plugin, import.meta.env.VITE_APP_VERSION || undefined)
     : null;
+  const docsUrl = safeExternalUrl(plugin.docs);
+  const repositoryUrl = safeExternalUrl(plugin.repository);
   const tryableBeta = betaToTry(plugin);
 
   return (
@@ -126,6 +135,9 @@ export function PluginDetail({
               plugin.latestVersion && <span>v{plugin.latestVersion}</span>
             )}
             {plugin.category && <span>{plugin.category}</span>}
+            {plugin.installed && plugin.provenance && (
+              <ProvenanceFact provenance={plugin.provenance} />
+            )}
             {plugin.pinnedVersion && (
               <span>
                 {t("plugins.manager.pinnedTo", {
@@ -182,13 +194,27 @@ export function PluginDetail({
               <Button
                 variant="outline"
                 size="sm"
-                disabled={busy || plugin.managedByServer}
+                disabled={
+                  busy || (plugin.managedByServer && !plugin.deviceToggle)
+                }
+                title={
+                  plugin.managedByServer && plugin.deviceToggle
+                    ? t("plugins.manager.deviceToggleHint")
+                    : undefined
+                }
                 onClick={() => void manager.toggle(plugin)}
               >
                 {plugin.enabled
-                  ? t("plugins.manager.disable")
+                  ? plugin.managedByServer
+                    ? t("plugins.manager.disableOnDevice")
+                    : t("plugins.manager.disable")
                   : t("plugins.manager.enable")}
               </Button>
+              {plugin.offOnThisDevice && (
+                <span className="text-[11px] text-muted-foreground">
+                  {t("plugins.manager.offOnThisDevice")}
+                </span>
+              )}
               {!plugin.defaultLook && (
                 <Button
                   variant="destructive"
@@ -481,9 +507,9 @@ export function PluginDetail({
             </SectionCard>
           )}
 
-          {plugin.docs && (
+          {docsUrl && (
             <a
-              href={plugin.docs}
+              href={docsUrl}
               target="_blank"
               rel="noreferrer"
               className={LINK_ROW}
@@ -505,6 +531,17 @@ export function PluginDetail({
               <span className="truncate">
                 {t("plugins.manager.openSettings")}
               </span>
+            </button>
+          )}
+
+          {plugin.installed && (
+            <button
+              type="button"
+              onClick={() => openDiagnostics({ pluginId: plugin.id })}
+              className={LINK_ROW}
+            >
+              <Stethoscope className="size-3.5 shrink-0" />
+              <span className="truncate">{t("diagnostics.makeReport")}</span>
             </button>
           )}
 
@@ -554,16 +591,16 @@ export function PluginDetail({
             </a>
           )}
 
-          {plugin.repository && (
+          {repositoryUrl && (
             <a
-              href={plugin.repository}
+              href={repositoryUrl}
               target="_blank"
               rel="noreferrer"
               className={LINK_ROW}
             >
               <ExternalLink className="size-3.5 shrink-0" />
               <span className="truncate">
-                {plugin.repository.replace(/^https?:\/\//, "")}
+                {repositoryUrl.replace(/^https?:\/\//, "")}
               </span>
             </a>
           )}
@@ -712,5 +749,36 @@ function Stat({
         <span className="text-[10px] text-muted-foreground">{hint}</span>
       )}
     </div>
+  );
+}
+
+/** Which workflow run built the installed file, as checked at download. */
+function ProvenanceFact({ provenance }: { provenance: PluginProvenance }) {
+  const { t } = useTranslation();
+  if (provenance.status !== "verified") {
+    return (
+      <span title={t("plugins.manager.provenance.uncheckedHint")}>
+        {t("plugins.manager.provenance.unchecked")}
+      </span>
+    );
+  }
+  const href = safeExternalUrl(provenance.runUrl ?? provenance.bundleUrl);
+  if (!href) {
+    return (
+      <span title={t("plugins.manager.provenance.verifiedHint")}>
+        {t("plugins.manager.provenance.verified")}
+      </span>
+    );
+  }
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={t("plugins.manager.provenance.verifiedHint")}
+      className="hover:text-foreground hover:underline"
+    >
+      {t("plugins.manager.provenance.verified")}
+    </a>
   );
 }

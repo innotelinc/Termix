@@ -217,7 +217,22 @@
     "pluginsLoadFailed": "プラグインリストを読み込めませんでした。後でプラグインタブからプラグインを選択できます。",
     "securityTitle": "アカウントを保護",
     "securityIntro": "アカウントにパスキーまたは認証アプリを追加してください。これは後で「設定」の「セキュリティ」から行うこともできます。",
-    "pluginsDocsLink": "各プラグインについて読む"
+    "pluginsDocsLink": "各プラグインについて読む",
+    "layoutTitle": "レイアウトを選択",
+    "layoutIntro": "レイアウトは、メニュー、サイドバー、タブを含むアプリ全体の配置を決定します。クリックして使用します。変更はすぐに反映されます。",
+    "layoutInstalled": "インストール済み",
+    "layoutMore": "他のレイアウト",
+    "layoutNoMore": "現在、他のレイアウトは利用できません。",
+    "layoutDefault": "デフォルト",
+    "layoutInstall": "インストール",
+    "layoutTurnOn": "有効化",
+    "layoutVideo": "動画を見る",
+    "layoutChangeLater": "レイアウトは、設定の「外観」でいつでも変更できます。さらにレイアウトをインストールしたい場合は、管理者に相談してください。",
+    "layoutChangeLaterAdmin": "レイアウトは、設定の「外観」でいつでも変更できます。プラグインタブから後でさらにレイアウトをインストールできます。"
+  },
+  "desktopTray": {
+    "noticeTitle": "Termix は実行中です",
+    "noticeBody": "ウィンドウを閉じても、Termix はトレイで実行され続けます。終了するには、トレイアイコンのメニューを開き、「終了」を選択してください。この動作は設定で無効にできます。"
   },
   "desktopUpdates": {
     "modeAutomatic": "自動",
@@ -820,7 +835,12 @@
     "editorUpdate": "ホストを更新",
     "editorAdd": "ホストを追加",
     "speedSearch": "ホストを検索。矢印キーで選択、Enter で接続、Esc で閉じる",
-    "speedSearchList": "ホスト一覧。入力するか / を押して検索"
+    "speedSearchList": "ホスト一覧。入力するか / を押して検索",
+    "openFromLink": {
+      "title": "「{{name}}」を開きますか？",
+      "description": "リンクから、このホストへの接続を Termix に要求しました。",
+      "confirm": "接続"
+    }
   },
   "splitScreen": {
     "title": "分割画面",
@@ -898,6 +918,16 @@
     "empty": "カードがありません。下の「追加」を使用してカードを配置してください。"
   },
   "auth": {
+    "inviteIntro": "このサーバーへの招待を受けました。ユーザー名とパスワードを設定してアカウントを作成してください。",
+    "inviteInvalid": "この招待リンクは期限切れか、すでに使用されています。管理者に新しいリンクを依頼してください。",
+    "accountDisabled": "このアカウントは無効化されています。管理者に有効化を依頼してください。",
+    "accountPending": "あなたのアカウントは、管理者による承認を待っています。",
+    "stepUp": {
+      "title": "本人確認",
+      "description": "続行するには、2段階認証の証明を行ってください。",
+      "noFactor": "2段階認証が設定されていません。設定で追加してから、もう一度お試しください。",
+      "failed": "操作が失敗しました。もう一度お試しください。"
+    },
     "tagline": "セルフホスト型、プラグインベースのサーバー管理。",
     "loginTitle": "おかえりなさい",
     "registerTitle": "アカウントを作成",
@@ -924,6 +954,14 @@
     "loginWithExternal": "外部プロバイダーでログイン",
     "loginWithExternalDesc": "設定済みの外部アイデンティティプロバイダーを使用してログインします",
     "loginWithProvider": "{{name}} でログイン",
+    "pluginLogin": {
+      "signIn": "サインイン",
+      "verify": "確認",
+      "code": "コード",
+      "useKey": "セキュリティキーを使用",
+      "keyPrompt": "続行するには、セキュリティキーまたはパスキーを使用してください。",
+      "keyFailed": "セキュリティキーの確認に失敗しました。もう一度お試しください。"
+    },
     "resetPasswordButton": "パスワードをリセット",
     "sendResetCode": "リセットコードを送信",
     "resetCodeDesc": "パスワードリセットコードを受け取るにはユーザー名を入力してください。コードは Docker コンテナのログに記録されます。",
@@ -993,7 +1031,10 @@
     "embeddedServerPortInUse": "ポート {{port}} はすでに別のプログラムで使用されています。これは通常、TermixのDockerコンテナや、以前のセッションから残ったTermixプロセスです。それを閉じてから、Termixを再起動してください。",
     "embeddedServerPortInUseUnknownPort": "Termixが必要とするポートの1つが、すでに別のプログラムで使用されています。それを使用中のものを閉じてから、Termixを再起動してください。",
     "embeddedServerOldDatabase": "ローカルデータは Termix 2.8 以前のものであり、まず 2.9 を経由する必要があります。Termix 2.9.1 をインストールし、一度起動してデータを移行してから、再度このバージョンにアップデートしてください。",
-    "embeddedServerCrashed": "ローカルサーバーが予期せず停止しました。Termixを再起動し、この問題が繰り返される場合はデスクトップログを確認してください。",
+    "embeddedServerCrashed": "ローカルサーバーが予期せず停止しました。Termix を再起動してください。問題が繰り返される場合は、以下の行とログフォルダで原因を確認できます。",
+    "embeddedServerNativeModule": "Termix の一部が、このアプリのバージョンと一致していません。これは、古いポータブルアプリの上に新しいポータブルアプリを展開したときに発生します。Termix を再インストールするか、ポータブルアプリを空のフォルダに展開してください。",
+    "embeddedServerLastLines": "ローカルサーバーの最終ログ行",
+    "embeddedServerOpenLogFolder": "ログフォルダを開く",
     "resetCodeSent": "リセットコードをDockerログに送信しました",
     "codeVerified": "コードの検証に成功しました",
     "passwordResetSuccess": "パスワードのリセットに成功しました",
@@ -1075,6 +1116,7 @@
   },
   "looks": {
     "layoutHint": "アプリ全体のレイアウトです。テーマとレイアウトはプラグインから提供されます。",
+    "installHelp": "レイアウトとテーマのインストール方法",
     "defaultsLabel": "すべてのユーザーのデフォルト",
     "defaultsHint": "ユーザーが独自のレイアウトやテーマを選択するまでに表示される内容です。",
     "followDefault": "デフォルトを使用する",
@@ -1184,6 +1226,10 @@
         "title": "インターネットへのアクセス",
         "consequence": "外部サービスへのリクエストを送信できます。"
       },
+      "network:sockets": {
+        "title": "独自のネットワーク接続を開く",
+        "consequence": "Termixが各接続を確認することなく、ポートをリッスンし、任意のアドレスに直接接続できます。"
+      },
       "network:serve": {
         "title": "接続の受け入れ",
         "consequence": "Termix サーバーでポートを開きます。"
@@ -1226,7 +1272,7 @@
       },
       "network:probe": {
         "title": "ポートの応答を確認",
-        "consequence": "サーバーから任意のアドレスへ平文接続を開き、到達可能かどうかを確認できます。"
+        "consequence": "サーバーから任意のアドレスへのプレーン接続を開き、到達可能かどうかを確認し、ホスト名を検索できます。"
       },
       "hosts:status-provide": {
         "title": "ホストのステータスを提供",
@@ -1280,6 +1326,10 @@
         "title": "独自のシークレットを保存",
         "consequence": "Termix によって暗号化されます。プラグインは鍵を保持しません。"
       },
+      "config:secrets": {
+        "title": "サーバーが保持するシークレットを読み取る",
+        "consequence": "Termix自身のキーを除く、サーバー上の環境変数とファイル。"
+      },
       "settings:read-core": {
         "title": "Termix の設定を読み取る",
         "consequence": "サーバーの設定です。ホストや認証情報は含まれません。"
@@ -1300,6 +1350,10 @@
         "title": "カラーテーマを追加",
         "consequence": "色とスタイルのみです。テーマにはコードは実行されません。"
       }
+    },
+    "webView": {
+      "unavailable": "このページは利用できなくなりました。プラグインから再度開いてください。",
+      "isolationUnavailable": "このブラウザでは、このページを安全に開くことができません。最新のChromeまたはEdge、またはデスクトップアプリを使用してください。"
     },
     "runtime": {
       "needsPlugin": "{{name}} は利用できません",
@@ -1324,7 +1378,7 @@
         "running": "実行中",
         "disabled": "無効",
         "failed": "予期せず停止",
-        "blocked": "他のプラグインを待機中",
+        "blocked": "起動できません",
         "server": "サーバー上で実行",
         "safeMode": "セーフモードで無効"
       },
@@ -1346,7 +1400,8 @@
         "version": "バージョン",
         "status": "ステータス",
         "category": "カテゴリ",
-        "downloads": "ダウンロード数"
+        "downloads": "ダウンロード数",
+        "memory": "メモリ"
       },
       "risk": {
         "critical": "重大",
@@ -1397,9 +1452,11 @@
         "installedNotRunning": "{{name}} がインストールされましたが、起動できませんでした。理由を確認するには開いてください。",
         "updated": "{{name}} が {{version}} に更新されました",
         "updatedMany_other": "{{count}} 個のプラグインが更新されました",
+        "needsReview_other": "{{count}}個のプラグインが新しい権限を要求しています。更新するには確認してください。",
         "uninstalled": "{{name}} がアンインストールされました",
         "dataDeleted": "{{name}} のデータが削除されました",
-        "failedToStart": "{{name}} が起動できませんでした。理由を確認するには開いてください。"
+        "failedToStart": "{{name}} が起動できませんでした。理由を確認するには開いてください。",
+        "held": "{{name}}は、他の管理者が変更を確認できるように、適用まで{{minutes}}分待機します"
       },
       "errors": {
         "generic": "エラーが発生しました",
@@ -1435,6 +1492,9 @@
       "uninstall": "アンインストール",
       "enable": "有効化",
       "disable": "無効化",
+      "disableOnDevice": "ここでオフにする",
+      "deviceToggleHint": "このデスクトップでのみオフになります。サーバー側ではオン状態のままです。",
+      "offOnThisDevice": "このデスクトップではオフです。サーバー側では実行されています。",
       "restart": "再起動",
       "update": "更新",
       "updateAll": "すべて更新",
@@ -1448,6 +1508,22 @@
       "pin": "このバージョンを固定する",
       "pinHint": "{{version}} を維持し、この設定をオフにするまですべての更新をスキップします。",
       "pinnedTo": "{{version}} に固定",
+      "legacy": {
+        "notice_other": "{{count}}個のプラグインは古いTermix向けに作成されており、更新されるまで無効のままです: {{names}}。",
+        "why": "これらは、サーバー内で実行されるプラグインAPI 1向けに作成されました。Termixは現在、各プラグインを独自のプロセスで実行するため、プラグインAPI 2向けのバージョンが必要です。公式プラグインはここで更新し、コミュニティプラグインについては作者に新しいバージョンを依頼してください。",
+        "guide": "プラグインをAPI 2に移行する方法",
+        "update_other": "すべて {{count}} 個を更新"
+      },
+      "provenance": {
+        "verified": "ビルド検証済み",
+        "verifiedHint": "そのビルドの出所は、Termixレジストリのリリースワークフローによって署名され、このファイルと一致しています。ビルドを開きます。",
+        "unchecked": "ビルド未検証",
+        "uncheckedHint": "ダウンロード時にそのビルドの出所を検証できませんでした。レジストリの署名は検証済みです。"
+      },
+      "updateCheck": {
+        "notice_other": "Termix {{version}}がリリースされました。{{count}}個のプラグインは、更新されるまで無効のままです: {{names}}。",
+        "needs": "{{name}}（Termix {{range}}が必要）"
+      },
       "version": "バージョン",
       "versionPickHint": "最新ではなく、以前のリリースをインストールします。固定を解除するまで、そのバージョンが維持されます。",
       "versionPickHintInstalled": "別のリリースに切り替えます。最新以外のバージョンを選択すると、それが固定されます。",
@@ -1520,7 +1596,13 @@
         "unreachable": "読み取れませんでした: {{error}}",
         "filter": "レジストリ",
         "allRegistries": "すべてのレジストリ",
-        "browseHint": "コミュニティプラグインを有効にするか、レジストリタブで独自のレジストリを追加してください。"
+        "browseHint": "コミュニティプラグインを有効にするか、レジストリタブで独自のレジストリを追加してください。",
+        "looksName": "コミュニティのレイアウトとテーマ",
+        "looksHint": "Termix 公式以外のレイアウトやテーマを、公式と同じくサンドボックス外で実行できるようにします。レイアウトはアプリ全体を描画するため、ユーザーが行える操作をすべて実行・閲覧できます。信頼できるもののみインストールしてください。変更後はページを再読み込みしてください。",
+        "looksConfirmTitle": "コミュニティのレイアウトをサンドボックス外で実行しますか？",
+        "looksConfirmBody": "コミュニティのレイアウトやテーマは、ログイン中のユーザーとして Termix に完全なアクセス権を持ってページ内で実行されます。リスクを伴う可能性があります。インストールするレイアウトやテーマを信頼している場合のみ、この機能を有効にしてください。",
+        "looksConfirm": "有効にする",
+        "looksSaved": "保存しました。適用するにはページを再読み込みしてください。"
       },
       "upToDate": "すべて最新です。",
       "lastChecked": "最終確認: {{time}}",
@@ -1599,8 +1681,28 @@
       "unsupportedHint": "このプラグインのリリースは、このバージョンの Termix では実行されません。インストールするには Termix をアップデートしてください。",
       "needsTermix": "Termix {{range}} が必要です",
       "showUnsupported": "サポートされていないものを表示 ({{count}})",
-      "showMore": "さらに {{count}} 件を表示 (残り {{total}} 件)"
-    }
+      "showMore": "さらに {{count}} 件を表示 (残り {{total}} 件)",
+      "memory": {
+        "summary": "メモリ: {{total}} / {{limit}} | プラグイン {{plugins}} | {{running}} 実行中",
+        "summaryContainer": "メモリ: {{total}} / {{limit}} | プラグイン RSS {{plugins}}、共有メモリはそれぞれにカウント | {{running}} 実行中",
+        "lowTitle": "このサーバーのメモリが不足しています",
+        "lowBody": "Termixとそのプラグインは、{{limit}}のうち{{total}}を使用しています。サーバーにメモリを追加するか、使用していないプラグインを無効にしてください。",
+        "idle": "アイドル",
+        "idleHint": "現在実行されていません。必要なものが発生すると起動します。",
+        "keptOn": "実行を維持: {{reason}}",
+        "stopsWhenIdle": "アイドル時に停止"
+      }
+    },
+    "firstLoad": {
+      "title": "プラグインの準備中",
+      "progress": "{{done}} / {{total}}",
+      "hint": "プラグインが初めて起動しています。次回以降、Termix はすぐに起動します。",
+      "skip": "続行"
+    },
+    "framesBlocked": "プラグインがファイルをロードできません。Termix の前にあるログインプロキシがブロックしている可能性があります。",
+    "framesBlockedHelp": "修正方法",
+    "framesFailed_other": "{{count}}個のプラグインがロードできなかったため、その要素は非表示になっています：{{names}}",
+    "framesFailedReload": "再読み込み"
   },
   "settings": {
     "secretSet": "設定済み",
@@ -1663,7 +1765,11 @@
   "rbac": {
     "roles": {
       "admin": "管理者",
-      "user": "ユーザー"
+      "user": "ユーザー",
+      "viewer": "閲覧者",
+      "operator": "オペレーター",
+      "auditor": "監査者",
+      "helpdesk": "ヘルプデスク"
     }
   },
   "tileGrid": {
@@ -1689,5 +1795,80 @@
     },
     "reset": "リセット",
     "done": "完了"
+  },
+  "diagnostics": {
+    "title": "診断",
+    "makeReport": "診断レポートを作成",
+    "slowBoot": "時間がかかりますか？ 診断レポートを作成してください",
+    "troubleSigningIn": "サインインに問題がありますか？ 診断レポートを作成してください",
+    "reportTab": "レポート",
+    "logsTab": "サーバーログ",
+    "intro": "Termix が問題を特定するために必要な情報（エラー、ログ、プラグインの状態、リクエストがサーバーに到達するまでの経路など）を1つのファイルにまとめます。ダウンロードして、GitHub のイシューに添付するか、Discord で送信してください。",
+    "notAdmin": "サーバーログとサーバー詳細には管理者権限が必要です。問題がサーバー側にある場合は、管理者にもレポートを作成してもらってください。",
+    "signedOut": "サインインしていないため、ブラウザ部分のみが含まれます。",
+    "whatHappened": "発生した問題",
+    "whatHappenedHint": "任意。何を行い、何がうまくいかなかったか？",
+    "include": "含める",
+    "adminOnly": "管理者が必要",
+    "privacy": "プライバシー",
+    "mask": "名前とアドレスを隠す",
+    "maskHint": "IP アドレス、ホスト名、ユーザー名、メールアドレスは host-1、user-1 などに置き換えられます。パスワード、キー、トークンは常に削除されます。",
+    "domText": "ページテキストを含める",
+    "domTextHint": "画面のテキストをページレイアウトに追加します。データが表示される可能性があるため、デフォルトではオフです。",
+    "warnOnly": "サーバーログの警告とエラーのみ",
+    "warnOnlyHint": "ファイルサイズを小さくします。",
+    "focus": "プラグイン",
+    "focusHint": "このプラグインを最初に示し、そのリポジトリにイシューを作成します。",
+    "allPlugins": "すべてのプラグイン",
+    "findings": "チェックで見つかったもの",
+    "preview": "送信される内容",
+    "previewCut": "（プレビューはここで終了します。ファイルにはすべてが含まれています。）",
+    "cut": "ファイルが 5 MB を超えたため、最も古いログ行が切り捨てられました。",
+    "footerHint": "送信前にプレビューを確認してください。",
+    "copy": "コピー",
+    "copied": "レポートをコピーしました",
+    "copyFailed": "レポートをコピーできませんでした",
+    "download": "ダウンロード",
+    "downloaded": "レポートをダウンロードしました",
+    "openIssue": "GitHub イシューを開く",
+    "logsSearch": "ログを検索",
+    "logsLevel": "レベル",
+    "logsAll": "すべてのレベル",
+    "logsWarn": "警告とエラー",
+    "logsError": "エラー",
+    "logsPlugin": "プラグイン",
+    "logsCount": "{{count}} 行",
+    "logsFailed": "ログを読み込めませんでした",
+    "logsPause": "一時停止",
+    "logsResume": "再開",
+    "logsEmpty": "まだログ行がありません。",
+    "parts": {
+      "server": "サーバー",
+      "plugins": "プラグイン",
+      "sections": "プラグイン詳細",
+      "logs": "サーバーログ",
+      "request": "接続",
+      "probes": "接続チェック",
+      "errors": "ブラウザのエラー",
+      "console": "ブラウザコンソール",
+      "network": "ネットワーク",
+      "page": "ブラウザとウィンドウ",
+      "dom": "ページのレイアウト",
+      "desktop": "デスクトップアプリ"
+    },
+    "partHints": {
+      "server": "バージョン、データベース、SSL、および設定済みのオプション",
+      "plugins": "サーバーとブラウザ上のバージョンと状態",
+      "sections": "実行中のプラグインが追加する詳細情報",
+      "logs": "起動以降のサーバーログと最近の行",
+      "request": "Termix の前にプロキシがあることを示すヘッダー名",
+      "probes": "Termix とプラグインファイルの読み込みテスト",
+      "errors": "キャッチされていないエラーとブロックされた読み込み",
+      "console": "ページとプラグインからの最近のコンソール出力",
+      "network": "最近のリクエストとそのステータス",
+      "page": "ブラウザ、画面サイズ、ストレージキー名",
+      "dom": "テキストを除いたページのレイアウト",
+      "desktop": "更新ステータスとアプリ自身のログ"
+    }
   }
 }

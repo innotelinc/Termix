@@ -10,10 +10,14 @@ import {
 
 interface HostStatusRoutesDeps {
   authenticateJWT: RequestHandler;
+  requireViewPermission: RequestHandler;
   requireAdmin: RequestHandler;
 }
 
 /** "1,2,3" to a set of ids; undefined means the caller asked for all. */
+/** Set on GET /host/status when no plugin provides host status. */
+export const STATUS_OFF_HEADER = "X-Termix-Host-Status";
+
 export function parseStatusHostIds(value: unknown): Set<number> | null {
   if (value === undefined) return null;
   if (typeof value !== "string") return new Set();
@@ -34,7 +38,11 @@ function sessionExpired(res: Response): Response {
 
 export function registerHostStatusRoutes(
   router: Router,
-  { authenticateJWT, requireAdmin }: HostStatusRoutesDeps,
+  {
+    authenticateJWT,
+    requireViewPermission,
+    requireAdmin,
+  }: HostStatusRoutesDeps,
 ): void {
   const permissionManager = PermissionManager.getInstance();
 
@@ -62,12 +70,16 @@ export function registerHostStatusRoutes(
   router.get(
     "/status",
     authenticateJWT,
+    requireViewPermission,
     async (req: Request, res: Response) => {
       const userId = (req as AuthenticatedRequest).userId;
       if (DataCrypto.getUserDataKey(userId) === null)
         return sessionExpired(res);
 
       const requested = parseStatusHostIds(req.query.hostIds);
+      // With no plugin checking hosts every one stays unknown, so say so
+      // rather than leave clients showing "Checking" for good.
+      if (!hostStatus.available()) res.setHeader(STATUS_OFF_HEADER, "off");
       const statuses = await hostStatus.statusesFor(userId, requested);
 
       // One batched permission check: this is polled every few seconds, and a
@@ -213,6 +225,7 @@ export function registerHostStatusRoutes(
   router.get(
     "/status/:id",
     authenticateJWT,
+    requireViewPermission,
     async (req: Request, res: Response) => {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) {

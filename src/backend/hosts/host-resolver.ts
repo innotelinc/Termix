@@ -3,6 +3,7 @@ import { getErrorMessage } from "../utils/error-message.js";
 import { parseSshOptions } from "./ssh-options.js";
 import { findUsableCredential } from "./usable-credential.js";
 import { resolveExternalSecretRefs } from "./external-secrets.js";
+import { ConnectPolicyError } from "./connect-policy.js";
 import {
   createCurrentHostResolutionRepository,
   createCurrentUserRepository,
@@ -37,14 +38,58 @@ const sshLogger = logger;
 export async function resolveHostBySyncId(
   syncId: string,
   userId: string,
+  options: ResolveHostOptions = {},
 ): Promise<SSHHost | null> {
+  // On a desktop two linked accounts can each hold a copy with this sync id,
+  // so the caller's own copy comes first.
+  const repository = createCurrentHostResolutionRepository();
   const hostId =
-    await createCurrentHostResolutionRepository().findHostIdBySyncId(syncId);
+    (await repository.findHostIdBySyncIdForUser(syncId, userId)) ??
+    (await repository.findHostIdBySyncId(syncId));
   if (hostId === null) return null;
 
   // Permissions, decryption, shared-host handling and auditing all belong to
   // the id-based path; this only decides which row it is pointed at.
-  return resolveHostById(hostId, userId);
+  return resolveHostById(hostId, userId, options);
+}
+
+export interface ResolveHostOptions {
+  /**
+   * A shared host the user can reach but has no login for comes back without
+   * one and with `loginRequired: true`, instead of null.
+   */
+  allowMissingLogin?: boolean;
+}
+
+/**
+ * The fields a transport provider (the relay through a linked server) reads
+ * to claim a host, for a host object a plugin built itself. Null when the
+ * user may not connect to the host.
+ */
+export async function resolveHostOrigin(
+  hostId: number,
+  userId: string,
+): Promise<{
+  userId: string;
+  syncId: string | null;
+  connectionOrigin: "local" | "remote" | null;
+  localOnly: boolean;
+} | null> {
+  const { PermissionManager } = await import("../utils/permission-manager.js");
+  const access = await PermissionManager.getInstance().canAccessHost(
+    userId,
+    hostId,
+    "connect",
+  );
+  if (!access.hasAccess) return null;
+  const origin =
+    await createCurrentHostResolutionRepository().findHostOrigin(hostId);
+  if (!origin) return null;
+  const connectionOrigin =
+    origin.connectionOrigin === "local" || origin.connectionOrigin === "remote"
+      ? origin.connectionOrigin
+      : null;
+  return { ...origin, connectionOrigin };
 }
 
 /**
@@ -54,6 +99,7 @@ export async function resolveHostBySyncId(
 export async function resolveHostById(
   hostId: number,
   userId: string,
+  options: ResolveHostOptions = {},
 ): Promise<SSHHost | null> {
   const { PermissionManager } = await import("../utils/permission-manager.js");
   const access = await PermissionManager.getInstance().canAccessHost(
@@ -130,7 +176,13 @@ export async function resolveHostById(
   let sharedAuthResolution: SharedAuthResolution | undefined;
   if (!ownerEquivalent) {
     sharedAuthResolution = await resolveRecipientSshAuth(host, hostId, userId);
-    if (!sharedAuthResolution) return null;
+    if (!sharedAuthResolution) {
+      if (!options.allowMissingLogin) return null;
+      // resolveRecipientSshAuth already cleared the owner's login.
+      host.authType = "none";
+      host.loginRequired = true;
+      sharedAuthResolution = "secretless";
+    }
   } else {
     const effectiveCredentialId = host.credentialId as
       number | null | undefined;
@@ -195,10 +247,22 @@ export async function resolveHostById(
   // "op://..." references become real secrets here, once, for everyone
   // downstream. They resolve in the context of whoever owns the secret
   // fields: the owner for their own host, the recipient for an override.
-  await resolveExternalSecretRefs(
-    host as Record<string, unknown>,
-    sharedAuthResolution === "recipient-override" ? userId : ownerId,
-  );
+  const secretsUserId =
+    sharedAuthResolution === "recipient-override" ? userId : ownerId;
+  try {
+    await resolveExternalSecretRefs(
+      host as Record<string, unknown>,
+      secretsUserId,
+    );
+  } catch (error) {
+    // Someone else's unlock prompt is no use to the person connecting.
+    if (error instanceof ConnectPolicyError && secretsUserId !== userId) {
+      throw new Error(
+        "This host's login comes from a vault its owner has to unlock first",
+      );
+    }
+    throw error;
+  }
 
   // Keyboard-interactive handlers run synchronously mid-handshake and can
   // only read their host settings from here.

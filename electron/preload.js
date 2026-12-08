@@ -4,7 +4,6 @@ const ALLOWED_INVOKE_CHANNELS = new Set([
   "get-desktop-settings",
   "get-previous-server-url",
   "save-desktop-settings",
-  "allow-invalid-certificate-for-origin",
 ]);
 
 function invokeAllowed(channel, ...args) {
@@ -33,6 +32,14 @@ contextBridge.exposeInMainWorld("electronAPI", {
   },
   getPlatform: () => ipcRenderer.invoke("get-platform"),
 
+  // termix:// links and --host shortcuts. The callback gets every new one,
+  // and the returned promise the ones that came before it listened.
+  onDeepLink: (callback) => {
+    const listener = (_event, link) => callback(link);
+    ipcRenderer.on("deep-link", listener);
+    return ipcRenderer.invoke("deep-link:take");
+  },
+
   // Whether the app-drawn title bar shows in this window, and when it changes
   // (full screen hides it).
   getTitleBarVisible: () => ipcRenderer.invoke("get-title-bar-visible"),
@@ -47,6 +54,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
     ipcRenderer.invoke("set-title-bar-overlay", colors),
   getEmbeddedServerStatus: () =>
     ipcRenderer.invoke("get-embedded-server-status"),
+  // Last lines of the app's own log, for the diagnostics report.
+  getDesktopLog: () => ipcRenderer.invoke("diagnostics-desktop-log"),
+  openLogFolder: () => ipcRenderer.invoke("open-log-folder"),
 
   // App Store builds are updated by the store.
   updates: process.mas
@@ -72,18 +82,21 @@ contextBridge.exposeInMainWorld("electronAPI", {
   getSetting: (key) => ipcRenderer.invoke("get-setting", key),
   setSetting: (key, value) => ipcRenderer.invoke("set-setting", key, value),
 
-  onCloseActiveTab: (callback) => {
-    const listener = () => callback();
-    ipcRenderer.on("close-active-tab", listener);
-    return () => ipcRenderer.removeListener("close-active-tab", listener);
-  },
-
   clearSessionCookies: () => ipcRenderer.invoke("clear-session-cookies"),
+
+  // Translated text for the notice shown the first time closing the window
+  // leaves the app running in the tray.
+  setTrayNoticeText: (text) => ipcRenderer.send("set-tray-notice-text", text),
 
   externalBrowserLogin: (authUrl, callbackPort) =>
     ipcRenderer.invoke("external-browser-login", authUrl, callbackPort),
 
+  // Sign in to a login proxy in front of a server; resolves { cookie }.
+  proxySignIn: (serverUrl, title) =>
+    ipcRenderer.invoke("proxy-sign-in", serverUrl, title),
+
   showSaveDialog: (options) => ipcRenderer.invoke("show-save-dialog", options),
+  downloadUrl: (url) => ipcRenderer.invoke("download-url", url),
   showOpenDialog: (options) => ipcRenderer.invoke("show-open-dialog", options),
   createTempFile: (fileData) =>
     ipcRenderer.invoke("create-temp-file", fileData),

@@ -9,8 +9,10 @@ import {
   Facts,
   PanelSearch,
   PanelShell,
+  PanelToolbar,
   Segmented,
   ToolbarBand,
+  ToolbarSelect,
   ViewToggle,
   gridSizeStyle,
 } from "@/components/panel-layout";
@@ -36,6 +38,38 @@ describe("PanelSearch", () => {
   it("hides the clear button while empty", () => {
     render(<PanelSearch value="" onChange={() => {}} />);
     expect(screen.queryByLabelText("panel.clearSearch")).toBeNull();
+  });
+});
+
+describe("PanelToolbar", () => {
+  it("puts search, the panel's buttons and an icon add button on one row", () => {
+    const onAdd = vi.fn();
+    render(
+      <PanelToolbar
+        search=""
+        onSearchChange={() => {}}
+        onAdd={onAdd}
+        addLabel="New snippet"
+        below={<span>target</span>}
+      >
+        <button type="button">sort</button>
+      </PanelToolbar>,
+    );
+    const add = screen.getByLabelText("New snippet");
+    expect(add.textContent).toBe("");
+    const row = screen
+      .getByRole("textbox")
+      .closest(".relative")!.parentElement!;
+    expect(row.contains(screen.getByText("sort"))).toBe(true);
+    expect(row.contains(add)).toBe(true);
+    expect(row.contains(screen.getByText("target"))).toBe(false);
+    fireEvent.click(add);
+    expect(onAdd).toHaveBeenCalledOnce();
+  });
+
+  it("leaves out the add button without onAdd", () => {
+    render(<PanelToolbar search="" onSearchChange={() => {}} />);
+    expect(screen.queryByLabelText("common.new")).toBeNull();
   });
 });
 
@@ -207,5 +241,27 @@ describe("ToolbarBand in a tile stack", () => {
     expect(screen.getByText("inside").parentElement!.className).toContain(
       "[&>[data-slot=toolbar-band]]:border-b-0",
     );
+  });
+});
+
+describe("ToolbarSelect", () => {
+  it("puts contentClassName on the open menu", () => {
+    render(
+      <ToolbarSelect<"a" | "b">
+        value="a"
+        onChange={() => {}}
+        label="pick"
+        contentClassName="z-[1001]"
+        options={[
+          { value: "a", label: "A" },
+          { value: "b", label: "B" },
+        ]}
+      />,
+    );
+    const trigger = screen.getByLabelText("pick");
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const menu = document.querySelector('[data-slot="select-content"]');
+    expect(menu?.className).toContain("z-[1001]");
+    expect(menu?.className).not.toContain("z-50");
   });
 });

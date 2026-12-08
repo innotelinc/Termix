@@ -296,6 +296,17 @@ describe("api key scopes", () => {
     const outcome = await runOperation({ ...base, apiKeyScopes: null });
     expect(outcome.status).toBe("success");
   });
+
+  it("holds a key to its hosts", async () => {
+    register();
+    const grant = { hostIds: [base.hostId + 1], autoApprove: false };
+    expect(await refused({ ...base, apiKeyGrant: grant })).toBe("SCOPE");
+    const outcome = await runOperation({
+      ...base,
+      apiKeyGrant: { hostIds: [base.hostId], autoApprove: false },
+    });
+    expect(outcome.status).toBe("success");
+  });
 });
 
 describe("runs", () => {
@@ -491,6 +502,24 @@ describe("policy", () => {
       reason: "No",
     }));
     expect(await refused(base)).toBe("DENIED");
+  });
+
+  it("lets an auto approve key skip the wait, never a refusal", async () => {
+    const run = register();
+    const grant = { hostIds: null, autoApprove: true };
+    const stop = provideApprovalPolicy("rules", manifestForPolicy, () => ({
+      decision: "approve",
+    }));
+    expect((await runOperation(base)).status).toBe("pending_approval");
+    const outcome = await runOperation({ ...base, apiKeyGrant: grant });
+    expect(outcome.status).toBe("success");
+    expect(run).toHaveBeenCalledTimes(1);
+
+    stop();
+    provideApprovalPolicy("rules", manifestForPolicy, () => ({
+      decision: "deny",
+    }));
+    expect(await refused({ ...base, apiKeyGrant: grant })).toBe("DENIED");
   });
 
   it("audits a denial", async () => {
@@ -699,5 +728,55 @@ describe("drain", () => {
     await vi.advanceTimersByTimeAsync(11_000);
     await draining;
     vi.useRealTimers();
+  });
+});
+
+describe("server wide signals", () => {
+  it("reads once per fresh window and again after a change", async () => {
+    const { readServerSignal, clearResourceCache } =
+      await import("../../operations/resources.js");
+    clearResourceCache();
+    const read = vi.fn(async () => ({ data: { status: "ok" } }));
+    registerAction(
+      "demo",
+      action({
+        id: "demo.status",
+        scope: "server",
+        risk: "read",
+        hostAccess: undefined,
+        inputs: [],
+      }),
+      { run: read },
+    );
+    const change = vi.fn(async () => ({ summary: "done", changed: true }));
+    registerAction(
+      "demo",
+      action({
+        id: "demo.reload",
+        scope: "server",
+        risk: "change",
+        hostAccess: undefined,
+        inputs: [],
+      }),
+      { run: change },
+    );
+    const options = {
+      actionId: "demo.status",
+      userId: USER,
+      origin: { kind: "ui" } as never,
+    };
+    expect(await readServerSignal(options)).toEqual({ status: "ok" });
+    expect(await readServerSignal(options)).toEqual({ status: "ok" });
+    expect(read).toHaveBeenCalledTimes(1);
+
+    await runOperation({
+      actionId: "demo.reload",
+      userId: USER,
+      origin: { kind: "ui" } as never,
+    });
+    expect(change).toHaveBeenCalledTimes(1);
+    await readServerSignal(options);
+    expect(read).toHaveBeenCalledTimes(2);
+    clearResourceCache();
   });
 });

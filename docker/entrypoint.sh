@@ -4,7 +4,7 @@ set -e
 PUID=${PUID:-1000}
 PGID=${PGID:-1000}
 
-if [ "$(id -u)" = "0" ]; then
+if [ "$(id -u)" = "0" ] && [ "$TERMIX_PLUGIN_LAUNCHER" != "1" ]; then
     if [ "$PUID" = "0" ]; then
         echo "Running as root (PUID=0, PGID=$PGID)"
         chown -R root:root /app/data /app/uploads /tmp/nginx 2>/dev/null || true
@@ -14,12 +14,23 @@ if [ "$(id -u)" = "0" ]; then
         groupmod -o -g "$PGID" node 2>/dev/null || true
         usermod -o -u "$PUID" node 2>/dev/null || true
 
-        chown -R node:node /app/data /app/uploads /app/html /tmp/nginx 2>/dev/null || true
+        chown -R node:node /app/data /app/uploads /tmp/nginx 2>/dev/null || true
+        # /app/html is patched in place below, unless it is read-only.
+        if [ -w /app/html ]; then chown -R node:node /app/html 2>/dev/null || true; fi
 
         echo "User node is now UID: $PUID, GID: $PGID"
-
-        exec gosu node:node "$0" "$@"
     fi
+
+    # The root launcher runs the rest of this script, and so core, as the
+    # node user, and starts each plugin as its own user.
+    if [ "$PUID" = "0" ]; then
+        export TERMIX_LAUNCHER_UID=0 TERMIX_LAUNCHER_GID=0
+    else
+        TERMIX_LAUNCHER_UID=$(id -u node)
+        TERMIX_LAUNCHER_GID=$(id -g node)
+        export TERMIX_LAUNCHER_UID TERMIX_LAUNCHER_GID
+    fi
+    exec node --disable-sigusr1 dist/backend/backend/plugins/sandbox/launcher/main.js "$0" "$@"
 fi
 
 DATA_DIR=${DATA_DIR:-/app/data}
@@ -37,9 +48,30 @@ RUNTIME_SSL_DOMAIN=${SSL_DOMAIN-}
 
 if [ -f "$DATA_DIR/.env" ]; then
     echo "Loading persisted SSL settings from $DATA_DIR/.env"
-    set -a
-    . "$DATA_DIR/.env"
-    set +a
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%$(printf '\r')}"
+        case "$line" in
+            ''|'#'*) continue ;;
+        esac
+        case "$line" in
+            export\ *) line="${line#export }" ;;
+        esac
+        case "$line" in
+            *=*)
+                key="${line%%=*}"
+                val="${line#*=}"
+                key=$(printf '%s' "$key" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+                case "$key" in
+                    ''|[0-9]*|*[!A-Za-z0-9_]*) continue ;;
+                esac
+                case "$val" in
+                    \"*\") val="${val#\"}"; val="${val%\"}" ;;
+                    \'*\') val="${val#\'}"; val="${val%\'}" ;;
+                esac
+                export "$key=$val"
+                ;;
+        esac
+    done < "$DATA_DIR/.env"
 fi
 
 [ "$RUNTIME_ENABLE_SSL_SET" = "x" ] && ENABLE_SSL=$RUNTIME_ENABLE_SSL
@@ -93,7 +125,22 @@ if [ "$ENABLE_SSL" = "true" ] && [ "$PORT" = "$SSL_PORT" ]; then
 fi
 
 mkdir -p /app/data /app/uploads
-chmod 755 /app/data /app/uploads 2>/dev/null || true
+chmod 755 /app/uploads 2>/dev/null || true
+if [ "$TERMIX_PLUGIN_LAUNCHER" = "1" ]; then
+    # Plugins run as their own users: they may pass through the data folder
+    # and read plugin code, never the database, keys or settings.
+    chmod 711 /app/data 2>/dev/null || true
+    for entry in /app/data/* /app/data/.[!.]*; do
+        [ -e "$entry" ] || continue
+        case "$(basename "$entry")" in
+            plugins|plugin-data) ;;
+            *) chmod -R go-rwx "$entry" 2>/dev/null || true ;;
+        esac
+    done
+    [ -d /app/data/plugins ] && chmod -R a+rX /app/data/plugins 2>/dev/null || true
+else
+    chmod 755 /app/data 2>/dev/null || true
+fi
 
 if [ -w /app/data ]; then
     echo "Data directory is writable"
@@ -104,24 +151,26 @@ fi
 
 if [ "$ENABLE_SSL" = "true" ]; then
     echo "Checking SSL certificate configuration..."
-    mkdir -p /app/data/ssl
-    chmod 755 /app/data/ssl 2>/dev/null || true
+    SSL_CERT_DIR=$(dirname "$SSL_CERT_PATH")
+    SSL_KEY_DIR=$(dirname "$SSL_KEY_PATH")
+    mkdir -p "$SSL_CERT_DIR" "$SSL_KEY_DIR"
+    chmod 755 "$SSL_CERT_DIR" "$SSL_KEY_DIR" 2>/dev/null || true
 
     DOMAIN=${SSL_DOMAIN:-localhost}
     
-    if [ -f "/app/data/ssl/termix.crt" ] && [ -f "/app/data/ssl/termix.key" ]; then
+    if [ -f "$SSL_CERT_PATH" ] && [ -f "$SSL_KEY_PATH" ]; then
         echo "SSL certificates found, checking validity..."
         
-        if openssl x509 -in /app/data/ssl/termix.crt -checkend 2592000 -noout >/dev/null 2>&1; then
+        if openssl x509 -in "$SSL_CERT_PATH" -checkend 2592000 -noout >/dev/null 2>&1; then
             echo "SSL certificates are valid and will be reused for domain: $DOMAIN"
         else
-            SUBJECT=$(openssl x509 -in /app/data/ssl/termix.crt -noout -subject 2>/dev/null | sed 's/^subject=//')
-            ISSUER=$(openssl x509 -in /app/data/ssl/termix.crt -noout -issuer 2>/dev/null | sed 's/^issuer=//')
+            SUBJECT=$(openssl x509 -in "$SSL_CERT_PATH" -noout -subject 2>/dev/null | sed 's/^subject=//')
+            ISSUER=$(openssl x509 -in "$SSL_CERT_PATH" -noout -issuer 2>/dev/null | sed 's/^issuer=//')
             # Only replace our own self-signed certificate. A CA-issued one is
             # kept until it expires, even when nothing renews it.
             if [ -n "$SUBJECT" ] && [ "$SUBJECT" = "$ISSUER" ]; then
                 echo "Self-signed SSL certificate is expired or expiring soon, regenerating..."
-                rm -f /app/data/ssl/termix.crt /app/data/ssl/termix.key
+                rm -f "$SSL_CERT_PATH" "$SSL_KEY_PATH"
             else
                 echo "WARNING: SSL certificate expires within 30 days and was not issued by Termix. Renew it."
             fi
@@ -130,10 +179,11 @@ if [ "$ENABLE_SSL" = "true" ]; then
         echo "SSL certificates not found, will generate new ones..."
     fi
     
-    if [ ! -f "/app/data/ssl/termix.crt" ] || [ ! -f "/app/data/ssl/termix.key" ]; then
+    if [ ! -f "$SSL_CERT_PATH" ] || [ ! -f "$SSL_KEY_PATH" ]; then
         echo "Generating SSL certificates for domain: $DOMAIN"
+        SSL_OPENSSL_CONF="$SSL_CERT_DIR/openssl.conf"
 
-        cat > /app/data/ssl/openssl.conf << EOF
+        cat > "$SSL_OPENSSL_CONF" << EOF
 [req]
 default_bits = 2048
 prompt = no
@@ -163,21 +213,34 @@ IP.2 = ::1
 IP.3 = 0.0.0.0
 EOF
 
-        openssl genrsa -out /app/data/ssl/termix.key 2048
+        openssl genrsa -out "$SSL_KEY_PATH" 2048
 
-        openssl req -new -x509 -key /app/data/ssl/termix.key -out /app/data/ssl/termix.crt -days 365 -config /app/data/ssl/openssl.conf -extensions v3_req
+        openssl req -new -x509 -key "$SSL_KEY_PATH" -out "$SSL_CERT_PATH" -days 365 -config "$SSL_OPENSSL_CONF" -extensions v3_req
 
-        chmod 600 /app/data/ssl/termix.key
-        chmod 644 /app/data/ssl/termix.crt
+        chmod 600 "$SSL_KEY_PATH"
+        chmod 644 "$SSL_CERT_PATH"
 
-        rm -f /app/data/ssl/openssl.conf
+        rm -f "$SSL_OPENSSL_CONF"
         
         echo "SSL certificates generated successfully for domain: $DOMAIN"
     fi
 fi
 
+# A read-only root filesystem (or a user that can't write /app/html) gets a
+# copy of the frontend in /tmp, which nginx then serves instead.
+HTML_DIR=/app/html
+if touch /app/html/.write-test 2>/dev/null; then
+    rm -f /app/html/.write-test
+else
+    echo "/app/html is read-only, serving the frontend from /tmp/html"
+    rm -rf /tmp/html
+    cp -r /app/html /tmp/html
+    HTML_DIR=/tmp/html
+    sed -i 's|root /app/html;|root /tmp/html;|g' /tmp/nginx/nginx.conf
+fi
+
 echo "Starting nginx..."
-nginx -c /tmp/nginx/nginx.conf
+nginx -e /tmp/nginx/error.log -c /tmp/nginx/nginx.conf
 
 # Inject runtime BASE_PATH into frontend if configured
 if [ -n "$BASE_PATH" ]; then
@@ -191,12 +254,12 @@ if [ -n "$BASE_PATH" ]; then
     case "$CLEAN_BASE_PATH" in
         *[!A-Za-z0-9_./~-]*) echo "BASE_PATH contains unsupported characters" >&2; exit 1 ;;
     esac
-    find /app/html -name "index.html" -exec sed -i "s|name=\"termix-base-path\" content=\"\"|name=\"termix-base-path\" content=\"$CLEAN_BASE_PATH\"|g" {} \;
+    find "$HTML_DIR" -name "index.html" -exec sed -i "s|name=\"termix-base-path\" content=\"\"|name=\"termix-base-path\" content=\"$CLEAN_BASE_PATH\"|g" {} \;
     # Patch sw.js static asset paths with the base path prefix
-    find /app/html -name "sw.js" -exec sed -i "s|__TERMIX_SW_BASE_PATH__|$CLEAN_BASE_PATH|g" {} \;
+    find "$HTML_DIR" -name "sw.js" -exec sed -i "s|__TERMIX_SW_BASE_PATH__|$CLEAN_BASE_PATH|g" {} \;
 else
     # No base path - replace placeholder with empty string so paths stay absolute from root
-    find /app/html -name "sw.js" -exec sed -i "s|__TERMIX_SW_BASE_PATH__||g" {} \;
+    find "$HTML_DIR" -name "sw.js" -exec sed -i "s|__TERMIX_SW_BASE_PATH__||g" {} \;
 fi
 
 echo "Starting backend services..."
@@ -214,4 +277,4 @@ else
     echo "Warning: package.json not found"
 fi
 
-exec node dist/backend/backend/starter.js
+exec node --disable-sigusr1 dist/backend/backend/starter.js

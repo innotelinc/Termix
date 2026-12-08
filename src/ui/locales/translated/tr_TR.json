@@ -217,7 +217,22 @@
     "pluginsLoadFailed": "Eklenti listesi yüklenemedi. Eklentileri daha sonra Eklentiler sekmesinden seçebilirsiniz.",
     "securityTitle": "Hesabınızı güvence altına alın",
     "securityIntro": "Hesabınıza bir geçit anahtarı veya doğrulayıcı uygulama ekleyin. Bunu daha sonra Ayarlar'da Güvenlik altında da yapabilirsiniz.",
-    "pluginsDocsLink": "Her biri hakkında bilgi edinin"
+    "pluginsDocsLink": "Her biri hakkında bilgi edinin",
+    "layoutTitle": "Bir düzen seçin",
+    "layoutIntro": "Düzen, uygulamanın menüler, kenar çubuğu ve sekmeler dahil tüm yerleşimini belirler. Kullanmak için birine tıklayın. Değişiklik hemen uygulanır.",
+    "layoutInstalled": "Yüklü",
+    "layoutMore": "Daha fazla düzen",
+    "layoutNoMore": "Şu anda başka düzen bulunmuyor.",
+    "layoutDefault": "Varsayılan",
+    "layoutInstall": "Yükle",
+    "layoutTurnOn": "Etkinleştir",
+    "layoutVideo": "Videoyu izle",
+    "layoutChangeLater": "Düzeninizi Ayarlar > Görünüm bölümünden istediğiniz zaman değiştirebilirsiniz. Daha fazla düzen yüklenmesini istiyorsanız bir yöneticiden yardım isteyin.",
+    "layoutChangeLaterAdmin": "Düzeninizi Ayarlar > Görünüm bölümünden istediğiniz zaman değiştirebilirsiniz. Daha fazla düzen daha sonra Eklentiler sekmesinden yüklenebilir."
+  },
+  "desktopTray": {
+    "noticeTitle": "Termix hala çalışıyor",
+    "noticeBody": "Pencereyi kapatmak, Termix'in tepside çalışmaya devam etmesini sağlar. Çıkmak için tepsideki simge menüsünü açın ve Çıkış'ı seçin. Bu özelliği Ayarlar'dan kapatabilirsiniz."
   },
   "desktopUpdates": {
     "modeAutomatic": "Otomatik",
@@ -832,7 +847,12 @@
     "editorUpdate": "Ana Bilgisayarı Güncelle",
     "editorAdd": "Ana Bilgisayar Ekle",
     "speedSearch": "Ana bilgisayarları ara. Seçmek için ok tuşları, bağlanmak için Enter, kapatmak için Esc",
-    "speedSearchList": "Ana bilgisayar listesi. Aramak için yazın veya / tuşuna basın."
+    "speedSearchList": "Ana bilgisayar listesi. Aramak için yazın veya / tuşuna basın.",
+    "openFromLink": {
+      "title": "{{name}} açsın mı?",
+      "description": "Bir bağlantı, Termix'in bu sunucuya bağlanmasını istedi.",
+      "confirm": "Bağlan"
+    }
   },
   "splitScreen": {
     "title": "Bölünmüş ekran",
@@ -911,6 +931,16 @@
     "empty": "Kart yok. Kart eklemek için aşağıdaki Ekle'yi kullanın."
   },
   "auth": {
+    "inviteIntro": "Bu sunucuya davet edildiniz. Hesabınızı oluşturmak için bir kullanıcı adı ve şifre seçin.",
+    "inviteInvalid": "Bu davet bağlantısı süresi dolmuş veya zaten kullanılmış. Yeni bir tane için yöneticiden isteyin.",
+    "accountDisabled": "Bu hesap devre dışı bırakılmış. Tekrar aktif hale getirmesi için yöneticiden isteyin.",
+    "accountPending": "Hesabınızın yönetici tarafından onaylanması bekleniyor.",
+    "stepUp": {
+      "title": "Kimliğinizi doğrulayın",
+      "description": "Devam etmek için ikinci güvenlik adımınızı doğrulayın.",
+      "noFactor": "İkinci güvenlik adımınız ayarlanmamış. Ayarlar'dan ekleyin ve tekrar deneyin.",
+      "failed": "Bu işlem başarısız oldu. Tekrar deneyin."
+    },
     "tagline": "Kendi kendine barındırılan, eklenti tabanlı sunucu yönetimi.",
     "loginTitle": "Tekrar hoş geldiniz",
     "registerTitle": "Hesap Oluştur",
@@ -937,6 +967,14 @@
     "loginWithExternal": "Harici Sağlayıcı ile Giriş Yap",
     "loginWithExternalDesc": "Yapılandırılmış harici kimlik sağlayıcınızı kullanarak giriş yapın",
     "loginWithProvider": "{{name}} ile Giriş Yap",
+    "pluginLogin": {
+      "signIn": "Oturum aç",
+      "verify": "Doğrula",
+      "code": "Kod",
+      "useKey": "Güvenlik anahtarı kullan",
+      "keyPrompt": "Devam etmek için güvenlik anahtarınızı veya geçit anahtarınızı kullanın.",
+      "keyFailed": "Güvenlik anahtarı adımı başarısız oldu. Tekrar deneyin."
+    },
     "resetPasswordButton": "Şifreyi Sıfırla",
     "sendResetCode": "Sıfırlama Kodu Gönder",
     "resetCodeDesc": "Şifre sıfırlama kodu almak için kullanıcı adınızı girin. Kod, Docker kapsayıcı günlüklerinde kaydedilecektir.",
@@ -1006,7 +1044,10 @@
     "embeddedServerPortInUse": "{{port}} numaralı bağlantı noktası başka bir program tarafından kullanılıyor. Bu genellikle bir Termix Docker kapsayıcısı veya önceki bir oturumdan kalan bir Termix işlemidir. Kapatın ve ardından Termix'i yeniden başlatın.",
     "embeddedServerPortInUseUnknownPort": "Termix'in ihtiyaç duyduğu bağlantı noktalarından biri başka bir program tarafından kullanılıyor. Kullanan programı kapatın ve ardından Termix'i yeniden başlatın.",
     "embeddedServerOldDatabase": "Yerel verileriniz Termix 2.8 veya daha eski bir sürümden kalmadır ve önce 2.9 sürümünden geçmelidir. Termix 2.9.1'i yükleyin, verilerinizi taşıyabilmesi için bir kez açın, ardından tekrar bu sürüme güncelleyin.",
-    "embeddedServerCrashed": "Yerel sunucu beklenmedik şekilde durdu. Termix'i yeniden başlatın ve bu durum devam ederse masaüstü günlüklerini kontrol edin.",
+    "embeddedServerCrashed": "Yerel sunucu beklenmedik şekilde durdu. Termix'i yeniden başlatın. Sorun devam ederse, aşağıdaki satırlar ve günlük klasörü nedenini gösterir.",
+    "embeddedServerNativeModule": "Termix'in bir bölümü bu uygulama sürümüyle eşleşmiyor. Bu durum, eski bir taşınabilir uygulamanın üzerine yeni bir taşınabilir uygulama açıldığında oluşur. Termix'i yeniden yükleyin veya taşınabilir uygulamayı boş bir klasöre açın.",
+    "embeddedServerLastLines": "Yerel sunucudan son satırlar",
+    "embeddedServerOpenLogFolder": "Günlük klasörünü aç",
     "resetCodeSent": "Sıfırlama kodu Docker günlüklerine gönderildi",
     "codeVerified": "Kod başarıyla doğrulandı",
     "passwordResetSuccess": "Şifre başarıyla sıfırlandı",
@@ -1092,6 +1133,7 @@
   },
   "looks": {
     "layoutHint": "Uygulamanın genel düzeni. Temalar ve düzenler eklentilerden gelir.",
+    "installHelp": "Düzenleri ve temaları nasıl yükleyeceğiniz",
     "defaultsLabel": "Herkes için varsayılan",
     "defaultsHint": "Kullanıcılar kendi düzen veya temalarını seçene kadar gördükleri görünüm.",
     "followDefault": "Varsayılani kullan",
@@ -1201,6 +1243,10 @@
         "title": "İnternete erişebilir",
         "consequence": "Dış hizmetlere istekler gönderebilir."
       },
+      "network:sockets": {
+        "title": "Kendi ağ bağlantılarını açabilir",
+        "consequence": "Termix'in her bağlantıyı kontrol etmesine gerek kalmadan, doğrudan bağlantı noktalarını dinleyebilir ve herhangi bir adrese bağlanabilir."
+      },
       "network:serve": {
         "title": "Bağlantıları kabul edebilir",
         "consequence": "Termix sunucusunda bir bağlantı noktası açar."
@@ -1243,7 +1289,7 @@
       },
       "network:probe": {
         "title": "Portların yanıt verip vermediğini kontrol et",
-        "consequence": "Sunucudan herhangi bir adrese düz bağlantı açabilir, erişilebilir olup olmadığını görebilir."
+        "consequence": "Sunucudan herhangi bir adrese düz bağlantı açabilir, erişilebilir olup olmadığını kontrol edebilir ve ana bilgisayar adlarını sorgulayabilir."
       },
       "hosts:status-provide": {
         "title": "Ana bilgisayar durumunu sağla",
@@ -1297,6 +1343,10 @@
         "title": "Kendi gizli bilgilerini sakla",
         "consequence": "Termix tarafından şifrelenir. Eklenti asla anahtarı tutmaz."
       },
+      "config:secrets": {
+        "title": "Sunucunun tuttuğu gizli bilgileri okuyabilir",
+        "consequence": "Termix'in kendi anahtarları hariç, sunucudaki ortam değişkenleri ve dosyalar."
+      },
       "settings:read-core": {
         "title": "Termix ayarlarını oku",
         "consequence": "Sunucu ayarları, ana bilgisayarlarınız veya kimlik bilgileriniz değil."
@@ -1317,6 +1367,10 @@
         "title": "Renk temaları ekle",
         "consequence": "Sadece renkler ve stiller. Bir tema için hiçbir kod çalışmaz."
       }
+    },
+    "webView": {
+      "unavailable": "Bu sayfa artık mevcut değil. Eklentisinden tekrar açın.",
+      "isolationUnavailable": "Bu tarayıcı sayfayı burada güvenli bir şekilde açamıyor. Güncel bir Chrome veya Edge kullanın veya masaüstü uygulamasını kullanın."
     },
     "runtime": {
       "needsPlugin": "{{name}} kullanılamıyor",
@@ -1341,7 +1395,7 @@
         "running": "Çalışıyor",
         "disabled": "Devre dışı",
         "failed": "Beklenmedik şekilde durdu",
-        "blocked": "Başka bir eklentiyi bekliyor",
+        "blocked": "Başlatılamıyor",
         "server": "Sunucunuzda çalışır",
         "safeMode": "Güvenli modda kapalı"
       },
@@ -1363,7 +1417,8 @@
         "version": "Sürüm",
         "status": "Durum",
         "category": "Kategori",
-        "downloads": "İndirmeler"
+        "downloads": "İndirmeler",
+        "memory": "Bellek"
       },
       "risk": {
         "critical": "Kritik",
@@ -1426,9 +1481,12 @@
         "updated": "{{name}} {{version}} sürümüne güncellendi",
         "updatedMany_one": "{{count}} eklenti güncellendi",
         "updatedMany_other": "{{count}} eklenti güncellendi",
+        "needsReview_one": "1 eklenti yeni izinler istiyor. Güncellemek için gözden geçir.",
+        "needsReview_other": "{{count}} eklenti yeni izinler istiyor. Güncellemek için her birini gözden geçir.",
         "uninstalled": "{{name}} kaldırıldı",
         "dataDeleted": "{{name}} için veriler silindi",
-        "failedToStart": "{{name}} başlatılamadı. Nedenini görmek için açın."
+        "failedToStart": "{{name}} başlatılamadı. Nedenini görmek için açın.",
+        "held": "{{name}}, diğer yöneticilerin değişikliği görmesi için uygulanmadan önce {{minutes}} dakika bekliyor"
       },
       "errors": {
         "generic": "Bir şeyler yanlış gitti",
@@ -1468,6 +1526,9 @@
       "uninstall": "Kaldır",
       "enable": "Etkinleştir",
       "disable": "Devre dışı bırak",
+      "disableOnDevice": "Buradan kapat",
+      "deviceToggleHint": "Sadece bu masaüstünde kapatır. Sunucunuzda açık kalır.",
+      "offOnThisDevice": "Bu masaüstünde kapalı. Sunucunuzda çalışmaya devam ediyor.",
       "restart": "Yeniden başlat",
       "update": "Güncelle",
       "updateAll": "Tümünü güncelle",
@@ -1481,6 +1542,25 @@
       "pin": "Bu sürümde kal",
       "pinHint": "{{version}} sürümünü korur ve bunu kapatana kadar tüm güncellemeleri atlar.",
       "pinnedTo": "{{version}} sürümüne sabitlendi",
+      "legacy": {
+        "notice_one": "1 eklenti eski bir Termix sürümü için yapıldı ve güncellenene kadar kapalı kalacak: {{names}}.",
+        "notice_other": "{{count}} eklenti eski bir Termix sürümü için yapıldı ve güncellenene kadar kapalı kalacak: {{names}}.",
+        "why": "Bu eklentiler, sunucu içinde çalışan eklenti API 1 için yapıldı. Termix artık her eklentiyi kendi işleminde çalıştırıyor, bu yüzden her birinin eklenti API 2 için yapılmış bir sürümüne ihtiyacı var. Resmi olanları buradan güncelleyin ve topluluk eklentileri için yazarından bir sürüm isteyin.",
+        "guide": "Eklentiler nasıl API 2'ye geçer",
+        "update_one": "Şimdi güncelle",
+        "update_other": "Tüm {{count}} öğeyi şimdi güncelle"
+      },
+      "provenance": {
+        "verified": "Derleme doğrulandı",
+        "verifiedHint": "Derleme kaynağı Termix kayıt defteri yayınlama iş akışı tarafından imzalandı ve bu dosya ile eşleşiyor. Derlemeyi açar.",
+        "unchecked": "Derleme doğrulanmadı",
+        "uncheckedHint": "İndirildiğinde derleme kaynağı doğrulanamadı. Kayıt defteri imzası doğrulandı."
+      },
+      "updateCheck": {
+        "notice_one": "Termix {{version}} yayınlandı. 1 eklenti güncellenene kadar kapalı kalacak: {{names}}.",
+        "notice_other": "Termix {{version}} yayınlandı. {{count}} eklenti güncellenene kadar kapalı kalacak: {{names}}.",
+        "needs": "{{name}} (Termix {{range}} gerektirir)"
+      },
       "version": "Sürüm",
       "versionPickHint": "En yeni sürüm yerine daha eski bir sürümü yükle. Sabitlemeyi kaldırana kadar bu sürümde kalır.",
       "versionPickHintInstalled": "Başka bir sürüme geç. En yeni olmayan bir sürüm seçmek onu sabitler.",
@@ -1554,7 +1634,13 @@
         "unreachable": "Okunamadı: {{error}}",
         "filter": "Kayıt defteri",
         "allRegistries": "Tüm kayıt defterleri",
-        "browseHint": "Topluluk eklentilerini açın veya Kayıt Defterleri sekmesinden kendi kayıt defterinizi ekleyin."
+        "browseHint": "Topluluk eklentilerini açın veya Kayıt Defterleri sekmesinden kendi kayıt defterinizi ekleyin.",
+        "looksName": "Topluluk düzenleri ve temaları",
+        "looksHint": "Termix'ten olmayan düzen ve temaların, resmi olanlar gibi kum havuzunun dışında çalışmasına izin verir. Bir düzen tüm uygulamayı çizer, bu nedenle sizin görebileceğiniz ve yapabileceğiniz her şeyi görebilir ve yapabilir. Yalnızca güvendiğinizleri yükleyin. Bu ayarı değiştirdikten sonra sayfayı yeniden yükleyin.",
+        "looksConfirmTitle": "Topluluk düzenlerinin kum havuzunun dışında çalışmasına izin verilsin mi?",
+        "looksConfirmBody": "Bir topluluk düzeni veya teması, giriş yapan kullanıcı olarak Termix'e tam erişimle sayfada çalışacaktır. Bu riskli olabilir. Bu özelliği yalnızca yüklediğiniz düzen ve temalara güveniyorsanız açın.",
+        "looksConfirm": "Aç",
+        "looksSaved": "Kaydedildi. Uygulamak için sayfayı yeniden yükleyin."
       },
       "upToDate": "Her şey güncel.",
       "lastChecked": "Son kontrol {{time}}",
@@ -1637,8 +1723,29 @@
       "unsupportedHint": "Bu eklentinin bu Termix sürümünde çalışan bir sürümü yok. Yüklemek için Termix'i güncelleyin.",
       "needsTermix": "Termix {{range}} gerekiyor",
       "showUnsupported": "Desteklenmeyenleri göster ({{count}})",
-      "showMore": "{{count}} tane daha göster ({{total}} kaldı)"
-    }
+      "showMore": "{{count}} tane daha göster ({{total}} kaldı)",
+      "memory": {
+        "summary": "Bellek: {{limit}}'den {{total}} | eklentiler {{plugins}} | {{running}} çalışıyor",
+        "summaryContainer": "Bellek: {{limit}}'den {{total}} | eklenti RSS {{plugins}}, paylaşılan bellek her birine dahil | {{running}} çalışıyor",
+        "lowTitle": "Bu sunucuda bellek yetersiz",
+        "lowBody": "Termix ve eklentileri {{limit}}'den {{total}} kullanıyor. Sunucuya daha fazla bellek verin veya kullanmadığınız eklentileri kapatın.",
+        "idle": "Boşta",
+        "idleHint": "Şu anda çalışmıyor. Bir şey ona ihtiyaç duyduğunda başlar.",
+        "keptOn": "Çalışmaya devam ediyor: {{reason}}",
+        "stopsWhenIdle": "Boşta kaldığında durur"
+      }
+    },
+    "firstLoad": {
+      "title": "Eklentiler hazırlanıyor",
+      "progress": "{{total}}'den {{done}}",
+      "hint": "Eklentiler ilk kez başlatılıyor. Bundan sonra Termix hemen açılacak.",
+      "skip": "Devam et"
+    },
+    "framesBlocked": "Eklentiler dosyalarını yükleyemiyor. Termix'in önündeki bir giriş vekil sunucusu (proxy) büyük olasılıkla bunları engelliyor.",
+    "framesBlockedHelp": "Nasıl düzeltilir",
+    "framesFailed_one": "{{names}} yüklenemediğinden bileşenleri gizlendi",
+    "framesFailed_other": "{{count}} eklenti yüklenemediğinden bileşenleri gizlendi: {{names}}",
+    "framesFailedReload": "Yenile"
   },
   "settings": {
     "secretSet": "Ayarlandı",
@@ -1708,7 +1815,11 @@
   "rbac": {
     "roles": {
       "admin": "Yönetici",
-      "user": "Kullanıcı"
+      "user": "Kullanıcı",
+      "viewer": "İzleyici",
+      "operator": "Operatör",
+      "auditor": "Denetçi",
+      "helpdesk": "Müşteri Destek"
     }
   },
   "tileGrid": {
@@ -1734,5 +1845,80 @@
     },
     "reset": "Sıfırla",
     "done": "Tamam"
+  },
+  "diagnostics": {
+    "title": "Teşhis",
+    "makeReport": "Teşhis raporu oluştur",
+    "slowBoot": "Uzun sürüyor mu? Teşhis raporu oluşturun",
+    "troubleSigningIn": "Giriş yaparken sorun mu yaşıyorsunuz? Teşhis raporu oluşturun",
+    "reportTab": "Rapor",
+    "logsTab": "Sunucu günlükleri",
+    "intro": "Bu işlem, Termix'in bir sorunu bulması için gereken hataları, günlükleri, eklenti durumlarını ve isteklerin sunucuya nasıl ulaştığını içeren tek bir dosya oluşturur. Dosyayı indirip bir GitHub sorununa ekleyin veya Discord üzerinden gönderin.",
+    "notAdmin": "Sunucu günlükleri ve sunucu ayrıntıları için yönetici yetkisi gerekir. Sorun sunucuda kaynaklanıyorsa yöneticinizden de bir rapor oluşturmasını isteyin.",
+    "signedOut": "Giriş yapmadığınız için yalnızca tarayıcı kısmı dahil ediliyor.",
+    "whatHappened": "Ne oldu",
+    "whatHappenedHint": "İsteğe bağlı. Ne yaptınız ve ne yanlış gitti?",
+    "include": "Dahil et",
+    "adminOnly": "Yönetici gerekiyor",
+    "privacy": "Gizlilik",
+    "mask": "İsimleri ve adresleri gizle",
+    "maskHint": "IP'ler, ana bilgisayar adları, kullanıcı adları ve e-postalar host-1, user-1 gibi hale gelir. Şifreler, anahtarlar ve belirteçler her zaman kaldırılır.",
+    "domText": "Sayfa metnini dahil et",
+    "domTextHint": "Ekrandaki metni sayfa düzenine ekler. Verilerinizi gösterebileceği için varsayılan olarak kapalıdır.",
+    "warnOnly": "Yalnızca sunucu günlüğündeki uyarılar ve hatalar",
+    "warnOnlyHint": "Dosya boyutunu küçültür.",
+    "focus": "Eklenti",
+    "focusHint": "Bu eklentiyi önce gösterir ve sorunu ilgili deposuna kaydeder.",
+    "allPlugins": "Tüm eklentiler",
+    "findings": "Kontroller tarafından bulunanlar",
+    "preview": "Gönderilecek olan",
+    "previewCut": "(Önizleme burada sona eriyor. Dosya her şeyi içeriyor.)",
+    "cut": "Dosya 5 MB'ı aştığı için en eski günlük satırları kesildi.",
+    "footerHint": "Göndermeden önce önizlemeyi kontrol edin.",
+    "copy": "Kopyala",
+    "copied": "Rapor kopyalandı",
+    "copyFailed": "Rapor kopyalanamadı",
+    "download": "İndir",
+    "downloaded": "Rapor indirildi",
+    "openIssue": "GitHub sorunu aç",
+    "logsSearch": "Günlüklerde ara",
+    "logsLevel": "Seviye",
+    "logsAll": "Tüm seviyeler",
+    "logsWarn": "Uyarılar ve hatalar",
+    "logsError": "Hatalar",
+    "logsPlugin": "Eklenti",
+    "logsCount": "{{count}} satır",
+    "logsFailed": "Günlükler yüklenemedi",
+    "logsPause": "Duraklat",
+    "logsResume": "Devam et",
+    "logsEmpty": "Henüz günlük satırı yok.",
+    "parts": {
+      "server": "Sunucu",
+      "plugins": "Eklentiler",
+      "sections": "Eklenti ayrıntıları",
+      "logs": "Sunucu günlükleri",
+      "request": "Bağlantı",
+      "probes": "Bağlantı kontrolleri",
+      "errors": "Tarayıcı hataları",
+      "console": "Tarayıcı konsolu",
+      "network": "Ağ",
+      "page": "Tarayıcı ve pencere",
+      "dom": "Sayfa düzeni",
+      "desktop": "Masaüstü uygulaması"
+    },
+    "partHints": {
+      "server": "Sürüm, veritabanı, SSL ve hangi ayarların yapılandırıldığı",
+      "plugins": "Sunucuda ve tarayıcıdaki sürümler ve durumlar",
+      "sections": "Ek eklentilerin eklediği ayrıntılar",
+      "logs": "Başlangıçtan bu yana sunucu günlüğü ve son satırlar",
+      "request": "Termix'in önünde bir proxy olduğunu gösteren başlık adları",
+      "probes": "Termix ve eklenti dosyalarının yüklenip yüklenmediğini test eden kontroller",
+      "errors": "Yakalanmamış hatalar ve engellenen yüklemeler",
+      "console": "Sayfa ve eklentilerden gelen son konsol satırları",
+      "network": "Son istekler ve durumları",
+      "page": "Tarayıcı, ekran boyutu ve depolama anahtar adları",
+      "dom": "Metin içermeyen sayfa düzeni",
+      "desktop": "Güncelleme durumu ve uygulamanın kendi günlüğü"
+    }
   }
 }

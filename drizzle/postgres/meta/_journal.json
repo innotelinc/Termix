@@ -561,6 +561,55 @@
       "when": 1794025748495,
       "tag": "0079_glamorous_salo",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1794526286265,
+      "tag": "0080_strong_blockbuster",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1794585754186,
+      "tag": "0081_powerful_black_knight",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1794847880032,
+      "tag": "0082_shocking_mattie_franklin",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1794850609004,
+      "tag": "0083_closed_amphibian",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1794963337241,
+      "tag": "0084_fast_domino",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1795139249027,
+      "tag": "0085_needy_shaman",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796144124785,
+      "tag": "0086_robust_rhino",
+      "breakpoints": true
     }
   ]
 }

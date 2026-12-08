@@ -1,6 +1,6 @@
 import semver from "semver";
 import { databaseLogger } from "./logger.js";
-import { getProxyAgent } from "./proxy-agent.js";
+import { resolveProxyAgent } from "./proxy-agent.js";
 import type {
   CacheEntry,
   GitHubAPIResponse,
@@ -90,7 +90,7 @@ export async function fetchGitHubAPI<T>(
         "User-Agent": "TermixUpdateChecker/1.0",
         "X-GitHub-Api-Version": "2022-11-28",
       },
-      dispatcher: getProxyAgent(url),
+      dispatcher: await resolveProxyAgent(url),
     });
 
     if (!response.ok) {
@@ -118,6 +118,11 @@ export async function fetchGitHubAPI<T>(
     });
     throw error;
   }
+}
+
+/** Drops drafts: a release is a draft until all its files are uploaded. */
+export function publishedReleases(releases: GitHubRelease[]): GitHubRelease[] {
+  return releases.filter((release) => release && !release.draft);
 }
 
 export type UpdateChannel = "stable" | "beta";
@@ -165,8 +170,7 @@ export async function fetchLatestRelease(
     "latest_releases",
   );
   let newest: LatestRelease | null = null;
-  for (const release of releases.data) {
-    if (release.draft) continue;
+  for (const release of publishedReleases(releases.data)) {
     const parsed = toLatestRelease(release);
     if (parsed && (!newest || semver.gt(parsed.version, newest.version))) {
       newest = parsed;

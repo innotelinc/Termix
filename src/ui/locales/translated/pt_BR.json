@@ -217,7 +217,22 @@
     "pluginsLoadFailed": "Não foi possível carregar a lista de plugins. Você pode escolher os plugins mais tarde na aba Plugins.",
     "securityTitle": "Proteja sua conta",
     "securityIntro": "Adicione uma chave de acesso ou um aplicativo autenticador à sua conta. Você também pode fazer isso mais tarde em Configurações, em Segurança.",
-    "pluginsDocsLink": "Leia sobre cada um"
+    "pluginsDocsLink": "Leia sobre cada um",
+    "layoutTitle": "Escolha um layout",
+    "layoutIntro": "O layout define como o aplicativo inteiro é organizado: os menus, a barra lateral e as abas. Clique em um para usá-lo. A mudança ocorre imediatamente.",
+    "layoutInstalled": "Instalado",
+    "layoutMore": "Mais layouts",
+    "layoutNoMore": "Não há outros layouts disponíveis no momento.",
+    "layoutDefault": "Padrão",
+    "layoutInstall": "Instalar",
+    "layoutTurnOn": "Ativar",
+    "layoutVideo": "Assistir vídeo",
+    "layoutChangeLater": "Você pode alterar seu layout a qualquer momento em Configurações, em Aparência. Peça a um administrador para instalar mais layouts, se desejar.",
+    "layoutChangeLaterAdmin": "Você pode alterar seu layout a qualquer momento em Configurações, em Aparência. Mais layouts podem ser instalados posteriormente na aba Plugins."
+  },
+  "desktopTray": {
+    "noticeTitle": "Termix ainda está em execução",
+    "noticeBody": "Fechar a janela mantém o Termix rodando na bandeja. Para sair, abra o menu do ícone da bandeja e selecione Sair. Você pode desativar isso nas Configurações."
   },
   "desktopUpdates": {
     "modeAutomatic": "Automático",
@@ -844,7 +859,12 @@
     "editorUpdate": "Atualizar Host",
     "editorAdd": "Adicionar Host",
     "speedSearch": "Pesquisar hosts. Teclas de seta para selecionar, Enter para conectar, Esc para fechar",
-    "speedSearchList": "Lista de hosts. Digite ou pressione / para pesquisar."
+    "speedSearchList": "Lista de hosts. Digite ou pressione / para pesquisar.",
+    "openFromLink": {
+      "title": "Abrir {{name}}?",
+      "description": "Um link solicitou que o Termix se conecte a este host.",
+      "confirm": "Conectar"
+    }
   },
   "splitScreen": {
     "title": "Tela dividida",
@@ -924,6 +944,16 @@
     "empty": "Nenhum cartão. Use Adicionar abaixo para colocar cartões."
   },
   "auth": {
+    "inviteIntro": "Você foi convidado para este servidor. Escolha um nome de usuário e uma senha para criar sua conta.",
+    "inviteInvalid": "Este link de convite expirou ou já foi usado. Peça um novo ao administrador.",
+    "accountDisabled": "Esta conta está desativada. Peça ao administrador para reativá-la.",
+    "accountPending": "Sua conta está aguardando aprovação de um administrador.",
+    "stepUp": {
+      "title": "Verifique se é você",
+      "description": "Confirme seu segundo fator para continuar.",
+      "noFactor": "Você não tem um segundo fator configurado. Adicione um em Configurações e tente novamente.",
+      "failed": "Isso não funcionou. Tente novamente."
+    },
     "tagline": "Gerenciamento de servidores auto-hospedado e baseado em plugins.",
     "loginTitle": "Bem-vindo de volta",
     "registerTitle": "Criar Conta",
@@ -950,6 +980,14 @@
     "loginWithExternal": "Entrar com Provedor Externo",
     "loginWithExternalDesc": "Faça login usando seu provedor de identidade externo configurado",
     "loginWithProvider": "Entrar com {{name}}",
+    "pluginLogin": {
+      "signIn": "Entrar",
+      "verify": "Verificar",
+      "code": "Código",
+      "useKey": "Usar chave de segurança",
+      "keyPrompt": "Use sua chave de segurança ou passkey para continuar.",
+      "keyFailed": "A etapa da chave de segurança não funcionou. Tente novamente."
+    },
     "resetPasswordButton": "Redefinir Senha",
     "sendResetCode": "Enviar Código de Redefinição",
     "resetCodeDesc": "Insira seu nome de usuário para receber um código de redefinição de senha. O código será registrado nos logs do contêiner Docker.",
@@ -1019,7 +1057,10 @@
     "embeddedServerPortInUse": "A porta {{port}} já está em uso por outro programa. Geralmente, isso é um contêiner Docker do Termix ou um processo residual do Termix de uma sessão anterior. Feche-o e reinicie o Termix.",
     "embeddedServerPortInUseUnknownPort": "Uma das portas necessárias para o Termix já está em uso por outro programa. Feche o que estiver usando-a e reinicie o Termix.",
     "embeddedServerOldDatabase": "Seus dados locais são da versão 2.8 ou anterior do Termix e precisam passar pela versão 2.9 primeiro. Instale o Termix 2.9.1, abra-o uma vez para que ele possa migrar seus dados e, em seguida, atualize para esta versão novamente.",
-    "embeddedServerCrashed": "O servidor local parou inesperadamente. Reinicie o Termix e verifique o log da área de trabalho se isso continuar acontecendo.",
+    "embeddedServerCrashed": "O servidor local parou inesperadamente. Reinicie o Termix. Se o problema persistir, as linhas abaixo e a pasta de logs mostram o motivo.",
+    "embeddedServerNativeModule": "Parte do Termix não corresponde a esta versão do aplicativo. Isso acontece quando um aplicativo portátil novo é extraído sobre um antigo. Reinstale o Termix ou extraia o aplicativo portátil em uma pasta vazia.",
+    "embeddedServerLastLines": "Últimas linhas do servidor local",
+    "embeddedServerOpenLogFolder": "Abrir pasta de logs",
     "resetCodeSent": "Código de redefinição enviado para os logs do Docker",
     "codeVerified": "Código verificado com sucesso",
     "passwordResetSuccess": "Senha redefinida com sucesso",
@@ -1109,6 +1150,7 @@
   },
   "looks": {
     "layoutHint": "Como o aplicativo inteiro é organizado. Temas e layouts vêm de plugins.",
+    "installHelp": "Como instalar layouts e temas",
     "defaultsLabel": "Padrão para todos",
     "defaultsHint": "O que as pessoas veem até escolherem seu próprio layout ou tema.",
     "followDefault": "Usar o padrão",
@@ -1218,6 +1260,10 @@
         "title": "Acessar a internet",
         "consequence": "Ele pode enviar solicitações a serviços externos."
       },
+      "network:sockets": {
+        "title": "Abrir suas próprias conexões de rede",
+        "consequence": "Pode ouvir em portas e conectar-se a qualquer endereço diretamente, sem que o Termix verifique cada conexão."
+      },
       "network:serve": {
         "title": "Aceitar conexões",
         "consequence": "Ele abre uma porta no servidor Termix."
@@ -1260,7 +1306,7 @@
       },
       "network:probe": {
         "title": "Verificar se portas respondem",
-        "consequence": "Pode abrir uma conexão simples para qualquer endereço a partir do servidor, para ver se é acessível."
+        "consequence": "Pode abrir uma conexão simples para qualquer endereço a partir do servidor, para verificar se é acessível, e consultar nomes de host."
       },
       "hosts:status-provide": {
         "title": "Fornecer status do host",
@@ -1314,6 +1360,10 @@
         "title": "Armazenar seus próprios segredos",
         "consequence": "Criptografado pelo Termix. O plugin nunca detém a chave."
       },
+      "config:secrets": {
+        "title": "Ler segredos armazenados pelo servidor",
+        "consequence": "Variáveis de ambiente e arquivos no servidor, exceto as próprias chaves do Termix."
+      },
       "settings:read-core": {
         "title": "Ler configurações do Termix",
         "consequence": "Configurações do servidor, não seus hosts ou credenciais."
@@ -1334,6 +1384,10 @@
         "title": "Adicionar temas de cores",
         "consequence": "Apenas cores e estilos. Nenhum código é executado para um tema."
       }
+    },
+    "webView": {
+      "unavailable": "Esta página não está mais disponível. Abra-a novamente pelo seu plugin.",
+      "isolationUnavailable": "Este navegador não pode abrir a página com segurança aqui. Use um Chrome ou Edge recente, ou o aplicativo desktop."
     },
     "runtime": {
       "needsPlugin": "{{name}} não está disponível",
@@ -1358,7 +1412,7 @@
         "running": "Em execução",
         "disabled": "Desativado",
         "failed": "Parado inesperadamente",
-        "blocked": "Aguardando outro plugin",
+        "blocked": "Não é possível iniciar",
         "server": "Executa no seu servidor",
         "safeMode": "Desativado no modo de segurança"
       },
@@ -1380,7 +1434,8 @@
         "version": "Versão",
         "status": "Status",
         "category": "Categoria",
-        "downloads": "Downloads"
+        "downloads": "Downloads",
+        "memory": "Memória"
       },
       "risk": {
         "critical": "Crítico",
@@ -1455,9 +1510,13 @@
         "updatedMany_one": "{{count}} plugin atualizado",
         "updatedMany_many": "{{count}} plugins atualizados",
         "updatedMany_other": "{{count}} plugins atualizados",
+        "needsReview_one": "1 plugin solicita novas permissões. Revise-o para atualizar.",
+        "needsReview_many": "{{count}} plugins solicitam novas permissões. Revise cada um para atualizar.",
+        "needsReview_other": "{{count}} plugins solicitam novas permissões. Revise cada um para atualizar.",
         "uninstalled": "{{name}} desinstalado",
         "dataDeleted": "Dados de {{name}} excluídos",
-        "failedToStart": "{{name}} não pôde ser iniciado. Abra-o para ver o motivo."
+        "failedToStart": "{{name}} não pôde ser iniciado. Abra-o para ver o motivo.",
+        "held": "{{name}} aguarda {{minutes}} minutos antes que a alteração seja aplicada, para que outros administradores possam vê-la"
       },
       "errors": {
         "generic": "Algo deu errado",
@@ -1501,6 +1560,9 @@
       "uninstall": "Desinstalar",
       "enable": "Ativar",
       "disable": "Desativar",
+      "disableOnDevice": "Desativar aqui",
+      "deviceToggleHint": "Desativa apenas neste computador. Seu servidor mantém ativado.",
+      "offOnThisDevice": "Desativado neste computador. Seu servidor ainda o executa.",
       "restart": "Reiniciar",
       "update": "Atualizar",
       "updateAll": "Atualizar tudo",
@@ -1514,6 +1576,28 @@
       "pin": "Manter nesta versão",
       "pinHint": "Mantém a versão {{version}} e ignora todas as atualizações até que você desative isso.",
       "pinnedTo": "Fixado na versão {{version}}",
+      "legacy": {
+        "notice_one": "1 plugin foi feito para uma versão anterior do Termix e permanece desativado até ser atualizado: {{names}}.",
+        "notice_many": "{{count}} plugins foram feitos para uma versão anterior do Termix e permanecem desativados até serem atualizados: {{names}}.",
+        "notice_other": "{{count}} plugins foram feitos para uma versão anterior do Termix e permanecem desativados até serem atualizados: {{names}}.",
+        "why": "Eles foram feitos para a API de plugin 1, que rodava dentro do servidor. O Termix agora roda cada plugin em seu próprio processo, então cada um precisa de uma versão feita para a API de plugin 2. Atualize os oficiais aqui e peça ao autor de um plugin da comunidade uma versão atualizada.",
+        "guide": "Como os plugins migram para a API 2",
+        "update_one": "Atualizar agora",
+        "update_many": "Atualizar todos os {{count}} agora",
+        "update_other": "Atualizar todos os {{count}} agora"
+      },
+      "provenance": {
+        "verified": "Build verificado",
+        "verifiedHint": "A proveniência do build foi assinada pelo fluxo de lançamento do registro do Termix e corresponde a este arquivo. Abre o build.",
+        "unchecked": "Build não verificado",
+        "uncheckedHint": "A proveniência do build não pôde ser verificada quando foi baixado. Sua assinatura de registro foi."
+      },
+      "updateCheck": {
+        "notice_one": "Termix {{version}} está disponível. 1 plugin permanecerá desativado nele até você atualizá-lo: {{names}}.",
+        "notice_many": "Termix {{version}} está disponível. {{count}} plugins permanecerão desativados nele até você atualizá-los: {{names}}.",
+        "notice_other": "Termix {{version}} está disponível. {{count}} plugins permanecerão desativados nele até você atualizá-los: {{names}}.",
+        "needs": "{{name}} (requer Termix {{range}})"
+      },
       "version": "Versão",
       "versionPickHint": "Instale uma versão anterior em vez da mais recente. Ela permanece nessa versão até que você a desfixe.",
       "versionPickHintInstalled": "Mude para outra versão. Escolher uma que não seja a mais recente a fixa.",
@@ -1588,7 +1672,13 @@
         "unreachable": "Não foi possível ler: {{error}}",
         "filter": "Registro",
         "allRegistries": "Todos os registros",
-        "browseHint": "Ative os plugins da comunidade ou adicione seu próprio registro na aba Registros."
+        "browseHint": "Ative os plugins da comunidade ou adicione seu próprio registro na aba Registros.",
+        "looksName": "Layouts e temas da comunidade",
+        "looksHint": "Permite que layouts e temas que não são do Termix sejam executados fora do sandbox, como os oficiais. Um layout desenha todo o aplicativo, então ele pode ver e fazer qualquer coisa que você possa. Instale apenas aqueles em que confia. Recarregue a página após alterar isso.",
+        "looksConfirmTitle": "Permitir que layouts da comunidade sejam executados fora do sandbox?",
+        "looksConfirmBody": "Um layout ou tema da comunidade será executado na página com acesso total ao Termix como quem está conectado. Isso pode ser arriscado. Ative isso apenas se confiar nos layouts e temas que instalar.",
+        "looksConfirm": "Ativar",
+        "looksSaved": "Salvo. Recarregue a página para aplicar."
       },
       "upToDate": "Tudo está atualizado.",
       "lastChecked": "Última verificação {{time}}",
@@ -1675,8 +1765,30 @@
       "unsupportedHint": "Nenhuma versão deste plugin é compatível com esta versão do Termix. Atualize o Termix para instalá-lo.",
       "needsTermix": "Requer Termix {{range}}",
       "showUnsupported": "Mostrar incompatíveis ({{count}})",
-      "showMore": "Mostrar mais {{count}} ({{total}} restantes)"
-    }
+      "showMore": "Mostrar mais {{count}} ({{total}} restantes)",
+      "memory": {
+        "summary": "Memória: {{total}} de {{limit}} | plugins {{plugins}} | {{running}} em execução",
+        "summaryContainer": "Memória: {{total}} de {{limit}} | RSS do plugin {{plugins}}, memória compartilhada contada em cada um | {{running}} em execução",
+        "lowTitle": "Este servidor está com pouca memória",
+        "lowBody": "O Termix e seus plugins usam {{total}} de {{limit}}. Dê mais memória ao servidor ou desative plugins que você não usa.",
+        "idle": "Ocioso",
+        "idleHint": "Não está em execução agora. Inicia quando algo precisa dele.",
+        "keptOn": "Permanece em execução: {{reason}}",
+        "stopsWhenIdle": "Para quando ocioso"
+      }
+    },
+    "firstLoad": {
+      "title": "Preparando plugins",
+      "progress": "{{done}} de {{total}}",
+      "hint": "Os plugins estão sendo iniciados pela primeira vez. Após isso, o Termix abre imediatamente.",
+      "skip": "Continuar"
+    },
+    "framesBlocked": "Os plugins não conseguem carregar seus arquivos. Um proxy de login à frente do Termix provavelmente está bloqueando-os.",
+    "framesBlockedHelp": "Como corrigir",
+    "framesFailed_one": "{{names}} não pôde ser carregado, portanto, suas partes estão ocultas",
+    "framesFailed_many": "{{count}} plugins não puderam ser carregados, portanto, suas partes estão ocultas: {{names}}",
+    "framesFailed_other": "{{count}} plugins não puderam ser carregados, portanto, suas partes estão ocultas: {{names}}",
+    "framesFailedReload": "Recarregar"
   },
   "settings": {
     "secretSet": "Definido",
@@ -1753,7 +1865,11 @@
   "rbac": {
     "roles": {
       "admin": "Administrador",
-      "user": "Usuário"
+      "user": "Usuário",
+      "viewer": "Visualizador",
+      "operator": "Operador",
+      "auditor": "Auditor",
+      "helpdesk": "Suporte"
     }
   },
   "tileGrid": {
@@ -1779,5 +1895,80 @@
     },
     "reset": "Redefinir",
     "done": "Concluído"
+  },
+  "diagnostics": {
+    "title": "Diagnósticos",
+    "makeReport": "Gerar um relatório de diagnóstico",
+    "slowBoot": "Demorando muito? Gere um relatório de diagnóstico",
+    "troubleSigningIn": "Problemas para fazer login? Gere um relatório de diagnóstico",
+    "reportTab": "Relatório",
+    "logsTab": "Logs do servidor",
+    "intro": "Isso gera um arquivo com tudo o que o Termix precisa para identificar um problema: erros, logs, estados dos plugins e como as solicitações chegam ao servidor. Baixe-o e anexe a uma issue no GitHub ou envie no Discord.",
+    "notAdmin": "Logs do servidor e detalhes do servidor exigem um administrador. Peça ao seu administrador para gerar um relatório também, se o problema estiver no servidor.",
+    "signedOut": "Você não está conectado, portanto, apenas a parte do navegador está incluída.",
+    "whatHappened": "O que aconteceu",
+    "whatHappenedHint": "Opcional. O que você fez e o que deu errado?",
+    "include": "Incluir",
+    "adminOnly": "Requer administrador",
+    "privacy": "Privacidade",
+    "mask": "Ocultar nomes e endereços",
+    "maskHint": "IPs, nomes de host, nomes de usuário e e-mails se tornam host-1, user-1 e assim por diante. Senhas, chaves e tokens são sempre removidos.",
+    "domText": "Incluir texto da página",
+    "domTextHint": "Adiciona o texto na tela ao layout da página. Desativado por padrão, pois pode exibir seus dados.",
+    "warnOnly": "Apenas avisos e erros do log do servidor",
+    "warnOnlyHint": "Torna o arquivo menor.",
+    "focus": "Plugin",
+    "focusHint": "Mostra este plugin primeiro e registra a issue no repositório dele.",
+    "allPlugins": "Todos os plugins",
+    "findings": "Encontrado pelas verificações",
+    "preview": "O que será enviado",
+    "previewCut": "(A prévia para aqui. O arquivo contém tudo.)",
+    "cut": "O arquivo excedeu 5 MB, portanto, as linhas de log mais antigas foram removidas.",
+    "footerHint": "Verifique a prévia antes de enviar.",
+    "copy": "Copiar",
+    "copied": "Relatório copiado",
+    "copyFailed": "Não foi possível copiar o relatório",
+    "download": "Baixar",
+    "downloaded": "Relatório baixado",
+    "openIssue": "Abrir issue no GitHub",
+    "logsSearch": "Pesquisar logs",
+    "logsLevel": "Nível",
+    "logsAll": "Todos os níveis",
+    "logsWarn": "Avisos e erros",
+    "logsError": "Erros",
+    "logsPlugin": "Plugin",
+    "logsCount": "{{count}} linhas",
+    "logsFailed": "Não foi possível carregar os logs",
+    "logsPause": "Pausar",
+    "logsResume": "Retomar",
+    "logsEmpty": "Nenhuma linha de log ainda.",
+    "parts": {
+      "server": "Servidor",
+      "plugins": "Plugins",
+      "sections": "Detalhes do plugin",
+      "logs": "Logs do servidor",
+      "request": "Conexão",
+      "probes": "Verificações de conexão",
+      "errors": "Erros do navegador",
+      "console": "Console do navegador",
+      "network": "Rede",
+      "page": "Navegador e janela",
+      "dom": "Layout da página",
+      "desktop": "Aplicativo de desktop"
+    },
+    "partHints": {
+      "server": "Versão, banco de dados, SSL e quais configurações estão definidas",
+      "plugins": "Versões e estados no servidor e no navegador",
+      "sections": "Detalhes extras adicionados por plugins em execução",
+      "logs": "Log do servidor desde o início e linhas recentes",
+      "request": "Nomes de cabeçalhos que indicam um proxy na frente do Termix",
+      "probes": "Testes que verificam se o Termix e os arquivos dos plugins carregam",
+      "errors": "Erros não tratados e carregamentos bloqueados",
+      "console": "Linhas recentes do console da página e dos plugins",
+      "network": "Solicitações recentes e seu status",
+      "page": "Navegador, tamanho da tela e nomes de chaves de armazenamento",
+      "dom": "O layout da página, sem o texto",
+      "desktop": "Status da atualização e o log próprio do aplicativo"
+    }
   }
 }

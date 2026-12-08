@@ -217,7 +217,22 @@
     "pluginsLoadFailed": "Pluginlisten kunne ikke indlæses. Du kan vælge plugins senere fra Plugins-fanen.",
     "securityTitle": "Sikr din konto",
     "securityIntro": "Tilføj en passkey eller en autentifikator-app til din konto. Du kan også gøre dette senere i Indstillinger under Sikkerhed.",
-    "pluginsDocsLink": "Læs om hver enkelt"
+    "pluginsDocsLink": "Læs om hver enkelt",
+    "layoutTitle": "Vælg et layout",
+    "layoutIntro": "Layoutet bestemmer, hvordan hele appen er inddelt: menuerne, sidepanelet og fanerne. Klik på et for at bruge det. Det skifter med det samme.",
+    "layoutInstalled": "Installeret",
+    "layoutMore": "Flere layouts",
+    "layoutNoMore": "Der er ikke andre layouts tilgængelige lige nu.",
+    "layoutDefault": "Standard",
+    "layoutInstall": "Installer",
+    "layoutTurnOn": "Slå til",
+    "layoutVideo": "Se video",
+    "layoutChangeLater": "Du kan ændre dit layout når som helst under Udseende i Indstillinger. Spørg en administrator, hvis du vil have flere layouts installeret.",
+    "layoutChangeLaterAdmin": "Du kan ændre dit layout når som helst under Udseende i Indstillinger. Flere layouts kan installeres senere fra fanen Plugins."
+  },
+  "desktopTray": {
+    "noticeTitle": "Termix kører stadig",
+    "noticeBody": "Når du lukker vinduet, fortsætter Termix med at køre i statuslinjen. For at afslutte, skal du åbne menuen for statuslinjeikonet og vælge Afslut. Du kan slå dette fra i Indstillinger."
   },
   "desktopUpdates": {
     "modeAutomatic": "Automatisk",
@@ -832,7 +847,12 @@
     "editorUpdate": "Opdater vært",
     "editorAdd": "Tilføj vært",
     "speedSearch": "Søg i værter. Piltaster til valg, Enter til forbindelse, Esc til lukning",
-    "speedSearchList": "Værtliste. Skriv eller tryk / for at søge."
+    "speedSearchList": "Værtliste. Skriv eller tryk / for at søge.",
+    "openFromLink": {
+      "title": "Åbn {{name}}?",
+      "description": "Et link badede Termix om at oprette forbindelse til denne vært.",
+      "confirm": "Opret forbindelse"
+    }
   },
   "splitScreen": {
     "title": "Delt skærm",
@@ -911,6 +931,16 @@
     "empty": "Ingen kort. Brug Tilføj nedenfor for at placere kort."
   },
   "auth": {
+    "inviteIntro": "Du er blevet inviteret til denne server. Vælg et brugernavn og en adgangskode for at oprette din konto.",
+    "inviteInvalid": "Dette invitationslink er udløbet eller er allerede blevet brugt. Bed en administrator om et nyt.",
+    "accountDisabled": "Denne konto er deaktiveret. Bed en administrator om at aktivere den igen.",
+    "accountPending": "Din konto venter på, at en administrator godkender den.",
+    "stepUp": {
+      "title": "Bekræft, at det er dig",
+      "description": "Bekræft din anden faktor for at fortsætte.",
+      "noFactor": "Du har ikke opsat en anden faktor. Tilføj en i Indstillinger, og prøv igen.",
+      "failed": "Det virkede ikke. Prøv igen."
+    },
     "tagline": "Selvhostet, plugin-baseret serveradministration.",
     "loginTitle": "Velkommen tilbage",
     "registerTitle": "Opret konto",
@@ -937,6 +967,14 @@
     "loginWithExternal": "Log ind med ekstern udbyder",
     "loginWithExternalDesc": "Log ind ved hjælp af din konfigurerede eksterne identitetsudbyder",
     "loginWithProvider": "Log ind med {{name}}",
+    "pluginLogin": {
+      "signIn": "Log ind",
+      "verify": "Bekræft",
+      "code": "Kode",
+      "useKey": "Brug sikkerhedsnøgle",
+      "keyPrompt": "Brug din sikkerhedsnøgle eller passkey for at fortsætte.",
+      "keyFailed": "Trinnet med sikkerhedsnøglen virkede ikke. Prøv igen."
+    },
     "resetPasswordButton": "Nulstil adgangskode",
     "sendResetCode": "Send nulstillingskode",
     "resetCodeDesc": "Indtast dit brugernavn for at modtage en nulstillingskode. Koden vil blive logget i Docker-containerens logs.",
@@ -1006,7 +1044,10 @@
     "embeddedServerPortInUse": "Port {{port}} er allerede i brug af et andet program. Dette er typisk en Termix Docker-container eller en efterladt Termix-proces fra en tidligere session. Luk den, og genstart derefter Termix.",
     "embeddedServerPortInUseUnknownPort": "En af de porte, som Termix har brug for, er allerede i brug af et andet program. Luk det, der bruger den, og genstart derefter Termix.",
     "embeddedServerOldDatabase": "Dine lokale data stammer fra Termix 2.8 eller ældre og skal først migreres gennem version 2.9. Installer Termix 2.9.1, åbn den én gang, så den kan flytte dine data, og opdater derefter til denne version igen.",
-    "embeddedServerCrashed": "Den lokale server stoppede uventet. Genstart Termix, og tjek skrivebordsloggen, hvis dette fortsætter.",
+    "embeddedServerCrashed": "Den lokale server stoppede uventet. Genstart Termix. Hvis det fortsætter, viser linjerne nedenfor og logmappe årsagen.",
+    "embeddedServerNativeModule": "En del af Termix matcher ikke denne version af appen. Dette sker, når en ny bærbar app udpakkes oven på en gammel. Geninstaller Termix, eller udpak den bærbare app i en tom mappe.",
+    "embeddedServerLastLines": "Sidste linjer fra den lokale server",
+    "embeddedServerOpenLogFolder": "Åbn logmappe",
     "resetCodeSent": "Nulstillingskode sendt til Docker-logs",
     "codeVerified": "Kode verificeret med succes",
     "passwordResetSuccess": "Adgangskode nulstillet med succes",
@@ -1092,6 +1133,7 @@
   },
   "looks": {
     "layoutHint": "Hvordan hele appen er indrettet. Temaer og layouts kommer fra plugins.",
+    "installHelp": "Sådan installerer du layouts og temaer",
     "defaultsLabel": "Standard for alle",
     "defaultsHint": "Hvad folk ser, indtil de vælger deres eget layout eller tema.",
     "followDefault": "Brug standardindstillingen",
@@ -1201,6 +1243,10 @@
         "title": "Nå internettet",
         "consequence": "Den kan sende anmodninger til eksterne tjenester."
       },
+      "network:sockets": {
+        "title": "Åbne sine egne netværksforbindelser",
+        "consequence": "Den kan lytte på porte og oprette forbindelse til enhver adresse direkte, uden at Termix tjekker hver forbindelse."
+      },
       "network:serve": {
         "title": "Accepter forbindelser",
         "consequence": "Den åbner en port på Termix-serveren."
@@ -1243,7 +1289,7 @@
       },
       "network:probe": {
         "title": "Tjek, om porte svarer",
-        "consequence": "Kan åbne en simpel forbindelse til enhver adresse fra serveren for at se, om den er tilgængelig."
+        "consequence": "Kan oprette en almindelig forbindelse til enhver adresse fra serveren for at se, om den er tilgængelig, og slå værtsnavne op."
       },
       "hosts:status-provide": {
         "title": "Lever værstatus",
@@ -1297,6 +1343,10 @@
         "title": "Gemme sine egne hemmeligheder",
         "consequence": "Krypteret af Termix. Pluginet har aldrig nøglen."
       },
+      "config:secrets": {
+        "title": "Læse hemmeligheder, som serveren opbevarer",
+        "consequence": "Miljøvariabler og filer på serveren, undtagen Termix' egne nøgler."
+      },
       "settings:read-core": {
         "title": "Læs Termix-indstillinger",
         "consequence": "Serverindstillinger, ikke dine værter eller legitimationsoplysninger."
@@ -1317,6 +1367,10 @@
         "title": "Tilføj farvetemaer",
         "consequence": "Kun farver og stilarter. Der køres ingen kode for et tema."
       }
+    },
+    "webView": {
+      "unavailable": "Denne side er ikke længere tilgængelig. Åbn den igen fra dens plugin.",
+      "isolationUnavailable": "Denne browser kan ikke åbne siden sikkert her. Brug en nyere version af Chrome eller Edge, eller desktop-appen."
     },
     "runtime": {
       "needsPlugin": "{{name}} er ikke tilgængelig",
@@ -1341,7 +1395,7 @@
         "running": "Kører",
         "disabled": "Deaktiveret",
         "failed": "Stoppet uventet",
-        "blocked": "Venter på et andet plugin",
+        "blocked": "Kan ikke starte",
         "server": "Kører på din server",
         "safeMode": "Deaktiveret i sikker tilstand"
       },
@@ -1363,7 +1417,8 @@
         "version": "Version",
         "status": "Status",
         "category": "Kategori",
-        "downloads": "Downloads"
+        "downloads": "Downloads",
+        "memory": "Hukommelse"
       },
       "risk": {
         "critical": "Kritisk",
@@ -1426,9 +1481,12 @@
         "updated": "{{name}} opdateret til {{version}}",
         "updatedMany_one": "{{count}} plugin opdateret",
         "updatedMany_other": "{{count}} plugins opdateret",
+        "needsReview_one": "1 plugin beder om nye tilladelser. Gennemgå det for at opdatere.",
+        "needsReview_other": "{{count}} plugins beder om nye tilladelser. Gennemgå hvert enkelt for at opdatere.",
         "uninstalled": "{{name}} afinstalleret",
         "dataDeleted": "Data for {{name}} slettet",
-        "failedToStart": "{{name}} kunne ikke starte. Åbn den for at se hvorfor."
+        "failedToStart": "{{name}} kunne ikke starte. Åbn den for at se hvorfor.",
+        "held": "{{name}} venter {{minutes}} minutter, før ændringen træder i kraft, så de andre administratorer kan se den"
       },
       "errors": {
         "generic": "Noget gik galt",
@@ -1468,6 +1526,9 @@
       "uninstall": "Afinstaller",
       "enable": "Aktivér",
       "disable": "Deaktiver",
+      "disableOnDevice": "Slå fra her",
+      "deviceToggleHint": "Slår det fra på denne desktop alene. Din server holder det tændt.",
+      "offOnThisDevice": "Fra på denne desktop. Din server kører det stadig.",
       "restart": "Genstart",
       "update": "Opdater",
       "updateAll": "Opdater alle",
@@ -1481,6 +1542,25 @@
       "pin": "Fasthold denne version",
       "pinHint": "Beholder {{version}} og springer alle opdateringer over, indtil du slår dette fra.",
       "pinnedTo": "Fastholdt til {{version}}",
+      "legacy": {
+        "notice_one": "1 plugin er lavet til en ældre version af Termix og forbliver deaktiveret, indtil det opdateres: {{names}}.",
+        "notice_other": "{{count}} plugins er lavet til en ældre version af Termix og forbliver deaktiveret, indtil de opdateres: {{names}}.",
+        "why": "De er lavet til plugin API 1, som kørte inde i serveren. Termix kører nu hvert plugin i sin egen proces, så hvert plugin skal have en version lavet til plugin API 2. Opdater officielle plugins her, og bed forfatteren af et community-plugin om en ny version.",
+        "guide": "Sådan migrerer plugins til API 2",
+        "update_one": "Opdater det nu",
+        "update_other": "Opdater alle {{count}} nu"
+      },
+      "provenance": {
+        "verified": "Byggeproces verificeret",
+        "verifiedHint": "Dens byggeproveniens er signeret af Termix-registrets udgivelsesworkflow og matcher denne fil. Åbner bygningen.",
+        "unchecked": "Byggeproces ikke verificeret",
+        "uncheckedHint": "Dens byggeproveniens kunne ikke verificeres, da den blev downloadet. Dens registernøgle var det."
+      },
+      "updateCheck": {
+        "notice_one": "Termix {{version}} er udkommet. 1 plugin vil forblive deaktiveret, indtil du opdaterer det: {{names}}.",
+        "notice_other": "Termix {{version}} er udkommet. {{count}} plugins vil forblive deaktiveret, indtil du opdaterer dem: {{names}}.",
+        "needs": "{{name}} (kræver Termix {{range}})"
+      },
       "version": "Version",
       "versionPickHint": "Installer en ældre udgivelse i stedet for den nyeste. Den forbliver på denne version, indtil du fjerner fastholdelsen.",
       "versionPickHintInstalled": "Skift til en anden udgivelse. Hvis du vælger en, der ikke er den nyeste, fastholdes den.",
@@ -1554,7 +1634,13 @@
         "unreachable": "Kunne ikke læse det: {{error}}",
         "filter": "Registret",
         "allRegistries": "Alle registre",
-        "browseHint": "Aktiver fællesskabsplugins eller tilføj dit eget register i fanen Register."
+        "browseHint": "Aktiver fællesskabsplugins eller tilføj dit eget register i fanen Register.",
+        "looksName": "Community-layouts og -temaer",
+        "looksHint": "Lader layouts og temaer, der ikke er fra Termix, køre uden for sandkassen, ligesom de officielle. Et layout tegner hele appen, så det kan se og gøre alt, hvad du kan. Installer kun dem, du stoler på. Genindlæs siden efter at have ændret dette.",
+        "looksConfirmTitle": "Tillad community-layouts at køre uden for sandkassen?",
+        "looksConfirmBody": "Et community-layout eller -tema vil køre på siden med fuld adgang til Termix som den bruger, der er logget ind. Dette kan være risikabelt. Slå kun dette til, hvis du stoler på de layouts og temaer, du installerer.",
+        "looksConfirm": "Slå til",
+        "looksSaved": "Gemt. Genindlæs siden for at anvende det."
       },
       "upToDate": "Alt er opdateret.",
       "lastChecked": "Sidst tjekket {{time}}",
@@ -1637,8 +1723,29 @@
       "unsupportedHint": "Der er ingen udgivelse af dette plugin, der kører på denne version af Termix. Opdater Termix for at installere det.",
       "needsTermix": "Kræver Termix {{range}}",
       "showUnsupported": "Vis understøttet ({{count}})",
-      "showMore": "Vis {{count}} mere ({{total}} tilbage)"
-    }
+      "showMore": "Vis {{count}} mere ({{total}} tilbage)",
+      "memory": {
+        "summary": "Hukommelse: {{total}} af {{limit}} | plugins {{plugins}} | {{running}} kører",
+        "summaryContainer": "Hukommelse: {{total}} af {{limit}} | plugin RSS {{plugins}}, delt hukommelse tælles i hver | {{running}} kører",
+        "lowTitle": "Denne server har lidt hukommelse tilbage",
+        "lowBody": "Termix og dens plugins bruger {{total}} af {{limit}}. Giv serveren mere hukommelse, eller sluk for plugins, du ikke bruger.",
+        "idle": "Inaktiv",
+        "idleHint": "Kører ikke lige nu. Den starter, når noget har brug for den.",
+        "keptOn": "Forbliver aktiv: {{reason}}",
+        "stopsWhenIdle": "Stopper, når den er inaktiv"
+      }
+    },
+    "firstLoad": {
+      "title": "Forbereder plugins",
+      "progress": "{{done}} af {{total}}",
+      "hint": "Plugins starter for første gang. Efter dette åbner Termix med det samme.",
+      "skip": "Fortsæt"
+    },
+    "framesBlocked": "Plugins kan ikke indlæse deres filer. En login-proxy foran Termix blokerer dem sandsynligvis.",
+    "framesBlockedHelp": "Sådan retter du det",
+    "framesFailed_one": "{{names}} kunne ikke indlæses, så dens dele er skjult",
+    "framesFailed_other": "{{count}} plugins kunne ikke indlæses, så deres dele er skjult: {{names}}",
+    "framesFailedReload": "Genindlæs"
   },
   "settings": {
     "secretSet": "Indstillet",
@@ -1708,7 +1815,11 @@
   "rbac": {
     "roles": {
       "admin": "Administrator",
-      "user": "Bruger"
+      "user": "Bruger",
+      "viewer": "Seer",
+      "operator": "Operatør",
+      "auditor": "Revisor",
+      "helpdesk": "Helpdesk"
     }
   },
   "tileGrid": {
@@ -1734,5 +1845,80 @@
     },
     "reset": "Nulstil",
     "done": "Færdig"
+  },
+  "diagnostics": {
+    "title": "Diagnostik",
+    "makeReport": "Opret en diagnostisk rapport",
+    "slowBoot": "Det tager lang tid? Opret en diagnostisk rapport",
+    "troubleSigningIn": "Problemer med at logge ind? Opret en diagnostisk rapport",
+    "reportTab": "Rapport",
+    "logsTab": "Serverlogs",
+    "intro": "Dette opretter én fil med det, Termix har brug for for at finde et problem: fejl, logs, plugin-tilstande og hvordan anmodninger når serveren. Download den og vedhæft den til en GitHub-issue eller send den i Discord.",
+    "notAdmin": "Serverlogs og serverdetaljer kræver en administrator. Bed din administrator om også at oprette en rapport, hvis problemet ligger på serveren.",
+    "signedOut": "Du er ikke logget ind, så kun browserdelen er inkluderet.",
+    "whatHappened": "Hvad skete der",
+    "whatHappenedHint": "Valgfrit. Hvad gjorde du, og hvad gik galt?",
+    "include": "Inkluder",
+    "adminOnly": "Kræver en administrator",
+    "privacy": "Privatliv",
+    "mask": "Skjul navne og adresser",
+    "maskHint": "IP-adresser, værtsnavne, brugernavne og e-mails bliver til host-1, user-1 osv. Adgangskoder, nøgler og tokens fjernes altid.",
+    "domText": "Inkluder sidetekst",
+    "domTextHint": "Tilføjer teksten på skærmen til side-layoutet. Slukket som standard, da det kan vise dine data.",
+    "warnOnly": "Kun advarsler og fejl fra serverloggen",
+    "warnOnlyHint": "Gør filen mindre.",
+    "focus": "Plugin",
+    "focusHint": "Viser dette plugin først og opretter issue i dets repo.",
+    "allPlugins": "Alle plugins",
+    "findings": "Fundet af tjekkerne",
+    "preview": "Hvad der vil blive sendt",
+    "previewCut": "(Forhåndsvisningen stopper her. Filen indeholder alt.)",
+    "cut": "Filen var over 5 MB, så de ældste loglinjer blev klippet.",
+    "footerHint": "Tjek forhåndsvisningen, før du sender den.",
+    "copy": "Kopiér",
+    "copied": "Rapport kopieret",
+    "copyFailed": "Kunne ikke kopiere rapporten",
+    "download": "Download",
+    "downloaded": "Rapport downloadet",
+    "openIssue": "Opret GitHub-issue",
+    "logsSearch": "Søg i logs",
+    "logsLevel": "Niveau",
+    "logsAll": "Alle niveauer",
+    "logsWarn": "Advarsler og fejl",
+    "logsError": "Fejl",
+    "logsPlugin": "Plugin",
+    "logsCount": "{{count}} linjer",
+    "logsFailed": "Kunne ikke indlæse logs",
+    "logsPause": "Pause",
+    "logsResume": "Genoptag",
+    "logsEmpty": "Ingen loglinjer endnu.",
+    "parts": {
+      "server": "Server",
+      "plugins": "Plugins",
+      "sections": "Plugin-detajler",
+      "logs": "Serverlogs",
+      "request": "Forbindelse",
+      "probes": "Forbindelseskontroller",
+      "errors": "Browserfejl",
+      "console": "Browserkonsol",
+      "network": "Netværk",
+      "page": "Browser og vindue",
+      "dom": "Sideopbygning",
+      "desktop": "Skrivebordsapp"
+    },
+    "partHints": {
+      "server": "Version, database, SSL og hvilke indstillinger der er sat",
+      "plugins": "Versioner og tilstande på serveren og i browseren",
+      "sections": "Ekstra detaljer, som aktive plugins tilføjer",
+      "logs": "Serverlog siden start og seneste linjer",
+      "request": "Header-navne, der viser en proxy foran Termix",
+      "probes": "Tests, der bekræfter, at Termix og plugin-filer indlæses",
+      "errors": "Ufangne fejl og blokerede indlæsninger",
+      "console": "Seneste konsollinjer fra siden og plugins",
+      "network": "Seneste anmodninger og deres status",
+      "page": "Browser, skærmstørrelse og lagernøglenavne",
+      "dom": "Sidenes opbygning uden tekst",
+      "desktop": "Opdateringsstatus og appens egen log"
+    }
   }
 }

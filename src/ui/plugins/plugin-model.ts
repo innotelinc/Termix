@@ -13,6 +13,8 @@ import {
 } from "@termix-ssh/plugin-sdk/changelog";
 import type {
   PluginChannel,
+  PluginIsolation,
+  PluginProvenance,
   PluginSummary,
   PluginUploadPreview,
   RegistryPluginEntry,
@@ -71,6 +73,10 @@ export interface PluginEntry {
   registryName: string | null;
   /** A linked server decides whether it runs here. */
   managedByServer: boolean;
+  /** Turned off on this linked desktop only. */
+  offOnThisDevice: boolean;
+  /** A linked desktop may switch it for itself, though the server manages it. */
+  deviceToggle: boolean;
   /** The app is drawn with it by default, so it can be swapped but not uninstalled. */
   defaultLook: boolean;
   /** Contribution keys from the manifest or the registry, like layouts. */
@@ -79,6 +85,10 @@ export interface PluginEntry {
   unsupported: boolean;
   /** The Termix range the newest release needs, when this build is too old. */
   needsTermix: string | null;
+  /** How it runs, when installed. See PluginSummary.isolation. */
+  isolation: PluginIsolation | null;
+  /** Build provenance checked when it was downloaded. */
+  provenance: PluginProvenance | null;
 }
 
 export type PluginSource =
@@ -125,6 +135,10 @@ export function pluginStatus(summary: PluginSummary): PluginStatus {
   return "running";
 }
 
+function wantsUpdate(summary: PluginSummary): boolean {
+  return summary.state === "blocked" || summary.state === "failed";
+}
+
 export function mergePlugins(
   installed: PluginSummary[],
   registry: RegistryPluginEntry[] | null,
@@ -156,9 +170,10 @@ export function mergePlugins(
       channel: summary.channel ?? entry?.channel ?? "stable",
       isBeta: isPrerelease(summary.version),
       // The server keeps its own copy up to date, and a plugin that is off
-      // should not ask for attention.
+      // should not ask for attention. Blocked and failed ones are not off:
+      // an update is often the way to get them running again.
       updateAvailable:
-        summary.runsOnServer || !summary.enabled
+        summary.runsOnServer || (!summary.enabled && !wantsUpdate(summary))
           ? false
           : (entry?.updateAvailable ?? false),
       addedCapabilities: entry?.addedCapabilities ?? [],
@@ -179,6 +194,12 @@ export function mergePlugins(
       registryId: entry?.registryId ?? summary.registryId ?? null,
       registryName: entry?.registryName ?? null,
       managedByServer: summary.managedByServer ?? false,
+      offOnThisDevice: summary.offOnThisDevice ?? false,
+      deviceToggle:
+        (summary.managedByServer ?? false) &&
+        (summary.offOnThisDevice
+          ? true
+          : !(summary.capabilities ?? []).includes("sync:provide")),
       defaultLook: summary.defaultLook ?? false,
       kinds: [
         ...new Set([
@@ -188,6 +209,8 @@ export function mergePlugins(
       ],
       unsupported: false,
       needsTermix: null,
+      isolation: summary.isolation ?? null,
+      provenance: summary.provenance ?? null,
     });
   }
 
@@ -232,6 +255,8 @@ export function mergePlugins(
       registryId: entry.registryId ?? "official",
       registryName: entry.registryName ?? null,
       managedByServer: false,
+      offOnThisDevice: false,
+      deviceToggle: false,
       defaultLook: false,
       kinds: entry.contributes ?? [],
       unsupported: entry.latestVersion === null,
@@ -239,6 +264,8 @@ export function mergePlugins(
         entry.latestVersion === null
           ? (entry.versions.find((v) => v.needsTermix)?.needsTermix ?? null)
           : null,
+      isolation: null,
+      provenance: null,
     });
   }
 
@@ -280,10 +307,14 @@ export function uploadEntry(preview: PluginUploadPreview): PluginEntry {
     registryId: null,
     registryName: null,
     managedByServer: false,
+    offOnThisDevice: false,
+    deviceToggle: false,
     defaultLook: false,
     kinds: [],
     unsupported: false,
     needsTermix: null,
+    isolation: null,
+    provenance: null,
   };
 }
 
@@ -592,7 +623,49 @@ export function youtubeEmbedUrl(videoId: string | undefined): string | null {
     : null;
 }
 
+/** The video's page on YouTube, or null for anything that is not a video id. */
+export function youtubeWatchUrl(videoId: string | undefined): string | null {
+  return videoId && YOUTUBE_ID.test(videoId)
+    ? `https://www.youtube.com/watch?v=${videoId}`
+    : null;
+}
+
+/**
+ * A layout plugin's screenshot: docs/layout-preview.png on its GitHub repo's
+ * default branch. Null when the repo is not on GitHub.
+ */
+export function layoutPreviewUrl(repository?: string | null): string | null {
+  const repo = normalizeGitHubRepo(repository);
+  if (!repo) return null;
+  const path = repo.replace("https://github.com/", "");
+  return `https://raw.githubusercontent.com/${path}/HEAD/docs/layout-preview.png`;
+}
+
+/** A plugin that brings a layout and is not running here yet. */
+export function isLayoutOffer(plugin: PluginEntry): boolean {
+  return (
+    plugin.kinds.includes("layouts") &&
+    !plugin.managedByServer &&
+    (plugin.installed ? !plugin.enabled : !plugin.unsupported)
+  );
+}
+
 /** True when SourceBadge draws something, so lists can skip the empty slot. */
 export function hasSourceBadge(source: string): boolean {
   return source === "community" || source === "custom";
+}
+
+/** Only http(s) URLs may be rendered as clickable external links. */
+export function safeExternalUrl(
+  value: string | null | undefined,
+): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:"
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
 }

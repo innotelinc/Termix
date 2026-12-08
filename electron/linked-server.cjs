@@ -21,16 +21,46 @@ function getOrigin(url) {
   }
 }
 
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/;
+
+// Only http(s) origins, written the way URL writes them.
+function cleanOrigin(value) {
+  try {
+    const url = new URL(String(value));
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+function cleanHeaders(headers) {
+  if (!Array.isArray(headers)) return [];
+  return headers
+    .filter(
+      (h) =>
+        h &&
+        typeof h.name === "string" &&
+        typeof h.value === "string" &&
+        HEADER_NAME.test(h.name) &&
+        !/[\r\n\0]/.test(h.value) &&
+        h.value.length <= 8192,
+    )
+    .slice(0, 32)
+    .map((h) => ({ name: h.name, value: h.value }));
+}
+
 function setLinkedServer(config) {
-  if (!config || !config.origin) {
+  const origin = config && config.origin ? cleanOrigin(config.origin) : null;
+  if (!origin) {
     linked = null;
     return;
   }
   linked = {
-    origin: config.origin,
+    origin,
     serverUrl: config.serverUrl || config.origin,
     token: config.token || null,
-    headers: Array.isArray(config.headers) ? config.headers : [],
+    headers: cleanHeaders(config.headers),
     basicAuth:
       config.basicAuth && config.basicAuth.username ? config.basicAuth : null,
     allowInvalidCertificate: !!config.allowInvalidCertificate,
@@ -70,7 +100,18 @@ function applyLinkHeaders(url, headers) {
   if (!isLinkedOrigin(url)) return headers;
   const out = { ...headers };
   for (const header of linked.headers) {
-    if (header && header.name && header.value) out[header.name] = header.value;
+    if (!header || !header.name || !header.value) continue;
+    // A proxy's cookie joins the request's own cookies, never replaces them.
+    if (header.name.toLowerCase() === "cookie") {
+      const cookieKey =
+        Object.keys(out).find((key) => key.toLowerCase() === "cookie") ||
+        "Cookie";
+      out[cookieKey] = out[cookieKey]
+        ? `${out[cookieKey]}; ${header.value}`
+        : header.value;
+      continue;
+    }
+    out[header.name] = header.value;
   }
   if (linked.basicAuth) {
     const authKey = Object.keys(out).find(

@@ -19,8 +19,19 @@ export const users = sqliteTable(
     registeredAt: text("registered_at")
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
+    displayName: text("display_name"),
+    email: text("email"),
+    // Set while the account is turned off or waiting for approval.
+    disabledAt: text("disabled_at"),
+    disabledReason: text("disabled_reason"),
+    lastLoginAt: text("last_login_at"),
+    // Plugin that created the account, like a SCIM provisioner.
+    managedBy: text("managed_by"),
   },
-  (table) => [uniqueIndex("idx_users_username").on(table.username)],
+  (table) => [
+    uniqueIndex("idx_users_username").on(table.username),
+    uniqueIndex("idx_users_email").on(table.email),
+  ],
 );
 
 export const settings = sqliteTable("settings", {
@@ -638,6 +649,11 @@ export const auditLogs = sqliteTable(
     timestamp: text("timestamp")
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
+
+    // Each row's hash covers the one before, so an edit or a removed row shows.
+    // Null on rows written before the chain existed.
+    prevHash: text("prev_hash"),
+    hash: text("hash"),
   },
   // This table only grows, and is always read newest-first with an optional
   // filter. Each composite leads with the filtered column so the same index
@@ -648,6 +664,29 @@ export const auditLogs = sqliteTable(
     index("idx_audit_logs_action_ts").on(table.action, table.timestamp),
     index("idx_audit_logs_resource_ts").on(table.resourceType, table.timestamp),
   ],
+);
+
+// Dangerous admin changes waiting out the cooling-off time.
+export const adminHolds = sqliteTable(
+  "admin_holds",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(),
+    // Ids and flags only, never secrets.
+    payload: text("payload").notNull(),
+    summary: text("summary").notNull(),
+    requestedBy: text("requested_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    requestedByName: text("requested_by_name").notNull(),
+    requestedAt: text("requested_at").notNull(),
+    runsAt: text("runs_at").notNull(),
+    status: text("status").notNull().default("pending"),
+    decidedBy: text("decided_by"),
+    decidedAt: text("decided_at"),
+    error: text("error"),
+  },
+  (table) => [index("idx_admin_holds_status_runs").on(table.status, table.runsAt)],
 );
 
 export const apiKeys = sqliteTable(
@@ -666,8 +705,36 @@ export const apiKeys = sqliteTable(
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
     // JSON list. Null means full access, which every older key has.
     scopes: text("scopes"),
+    // JSON list of host ids. Null means every host the user can reach.
+    hostIds: text("host_ids"),
+    // Runs what rules would send for approval. Never what they refuse.
+    autoApprove: integer("auto_approve", { mode: "boolean" }).notNull().default(false),
   },
   (table) => [index("idx_api_keys_user_id").on(table.userId)],
+);
+
+// A link an admin hands out so someone can make an account.
+export const userInvites = sqliteTable(
+  "user_invites",
+  {
+    id: text("id").primaryKey(),
+    tokenHash: text("token_hash").notNull(),
+    note: text("note"),
+    // JSON list of role ids given on sign up.
+    roleIds: text("role_ids"),
+    makeAdmin: integer("make_admin", { mode: "boolean" }).notNull().default(false),
+    maxUses: integer("max_uses").notNull().default(1),
+    uses: integer("uses").notNull().default(0),
+    createdBy: text("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    expiresAt: text("expires_at").notNull(),
+    revokedAt: text("revoked_at"),
+  },
+  (table) => [uniqueIndex("idx_user_invites_token_hash").on(table.tokenHash)],
 );
 
 export const operationRuns = sqliteTable(
@@ -860,6 +927,33 @@ export const uiPreferences = sqliteTable("ui_preferences", {
     .default(sql`CURRENT_TIMESTAMP`),
 });
 
+/**
+ * What a framed plugin registers, per user, client kind and plugin, so a new
+ * browser or device skips booting every plugin's frame. No answers or values.
+ */
+export const frameRegistrations = sqliteTable(
+  "frame_registrations",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    client: text("client").notNull(),
+    pluginId: text("plugin_id").notNull(),
+    data: text("data").notNull(),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    uniqueIndex("idx_frame_registrations_user_client_plugin").on(
+      table.userId,
+      table.client,
+      table.pluginId,
+    ),
+  ],
+);
+
 // --- sync begin ---
 /**
  * One row per synced record a user owns, on both ends of a sync link.
@@ -921,6 +1015,33 @@ export const syncConflicts = sqliteTable(
       .default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [index("idx_sync_conflicts_user").on(table.userId)],
+);
+
+/**
+ * Desktop only: a host's plugin settings as the server sent them, for a
+ * plugin not running on this desktop. The host sends them back unchanged,
+ * and they are written to the plugin's settings once it starts. `settings`
+ * holds the plugin's values as JSON.
+ */
+export const syncPendingHostSettings = sqliteTable(
+  "sync_pending_host_settings",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    hostId: integer("host_id")
+      .notNull()
+      .references(() => hosts.id, { onDelete: "cascade" }),
+    pluginId: text("plugin_id").notNull(),
+    settings: text("settings").notNull(),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    uniqueIndex("idx_sync_pending_host_settings_host_plugin").on(
+      table.hostId,
+      table.pluginId,
+    ),
+  ],
 );
 
 /**
@@ -1120,6 +1241,13 @@ export const plugins = sqliteTable(
     pinnedVersion: text("pinned_version"),
     /** stable | beta: which registry releases updates offer. */
     channel: text("channel").notNull().default("stable"),
+    /**
+     * An admin let this API 1 plugin run inside the server process. Only
+     * official plugins can have it; API 2 plugins ignore it.
+     */
+    runUnisolated: integer("run_unisolated", { mode: "boolean" })
+      .notNull()
+      .default(false),
     manifestJson: text("manifest_json").notNull(),
   },
   (table) => [index("idx_plugins_registry_id").on(table.registryId)],

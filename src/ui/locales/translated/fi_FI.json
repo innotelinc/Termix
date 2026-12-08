@@ -217,7 +217,22 @@
     "pluginsLoadFailed": "Lisäosien listaa ei voitu ladata. Voit valita lisäosat myöhemmin Lisäosat-välilehdeltä.",
     "securityTitle": "Turvaa tilisi",
     "securityIntro": "Lisää passkey tai todennussovellus tilillesi. Voit tehdä tämän myös myöhemmin Asetukset-kohtaan, kohdassa Turvallisuus.",
-    "pluginsDocsLink": "Lue lisää jokaisesta"
+    "pluginsDocsLink": "Lue lisää jokaisesta",
+    "layoutTitle": "Valitse asettelu",
+    "layoutIntro": "Asettelu määrittää sovelluksen yleisen ulkoasun: valikot, sivupalkki ja välilehdet. Napsauta asettelua ottaaksesi sen käyttöön. Muutos tapahtuu välittömästi.",
+    "layoutInstalled": "Asennettu",
+    "layoutMore": "Lisää asetteluja",
+    "layoutNoMore": "Muuta asetteluja ei ole tällä hetkellä saatavilla.",
+    "layoutDefault": "Oletus",
+    "layoutInstall": "Asenna",
+    "layoutTurnOn": "Ota käyttöön",
+    "layoutVideo": "Katso video",
+    "layoutChangeLater": "Voit muuttaa asettelua milloin tahansa Asetukset-kohtaan Ulkonäkö. Pyydä ylläpitäjää asentamaan lisää asetteluja, jos haluat niitä.",
+    "layoutChangeLaterAdmin": "Voit muuttaa asettelua milloin tahansa Asetukset-kohtaan Ulkonäkö. Lisää asetteluja voidaan asentaa myöhemmin Lisäosat-välilehdeltä."
+  },
+  "desktopTray": {
+    "noticeTitle": "Termix on edelleen käynnissä",
+    "noticeBody": "Ikkunan sulkeminen pitää Termixin käynnissä ilmoitusalueella. Lopettaaksesi ohjelman, avaa ilmoitusalueen kuvakkeen valikko ja valitse Lopeta. Voit poistaa tämän toiminnon käytöstä Asetuksissa."
   },
   "desktopUpdates": {
     "modeAutomatic": "Automaattinen",
@@ -832,7 +847,12 @@
     "editorUpdate": "Päivitä isäntäkone",
     "editorAdd": "Lisää isäntäkone",
     "speedSearch": "Hae isäntäkoneita. Nuolinäppäimet valintaan, Enter yhteyteen, Esc sulkemiseen",
-    "speedSearchList": "Isäntäkoneiden lista. Kirjoita tai paina / hakuun."
+    "speedSearchList": "Isäntäkoneiden lista. Kirjoita tai paina / hakuun.",
+    "openFromLink": {
+      "title": "Avataanko {{name}}?",
+      "description": "Linkki pyysi Termixiä yhdistämään tähän isäntään.",
+      "confirm": "Yhdistä"
+    }
   },
   "splitScreen": {
     "title": "Jaettu näyttö",
@@ -911,6 +931,16 @@
     "empty": "Kortteja ei ole. Lisää kortteja alla olevalla Lisää-painikkeella."
   },
   "auth": {
+    "inviteIntro": "Sinut on kutsuttu tähän palvelimeen. Valitse käyttäjätunnus ja salasana luodaksesi tilisi.",
+    "inviteInvalid": "Tämä kutsulinkki on vanhentunut tai sitä on jo käytetty. Pyydä ylläpitäjältä uusi linkki.",
+    "accountDisabled": "Tämä tili on poistettu käytöstä. Pyydä ylläpitäjää ottamaan se takaisin käyttöön.",
+    "accountPending": "Tiliäsi odottaa ylläpitäjän hyväksyntää.",
+    "stepUp": {
+      "title": "Vahvista henkilöllisyytesi",
+      "description": "Vahvista toinen todennustapa jatkaaksesi.",
+      "noFactor": "Sinulla ei ole toista todennustapaa määritettynä. Lisää se Asetuksista ja yritä uudelleen.",
+      "failed": "Tämä ei onnistunut. Yritä uudelleen."
+    },
     "tagline": "Itse isännöity, liitännäispohjainen palvelinohjaus.",
     "loginTitle": "Tervetuloa takaisin",
     "registerTitle": "Luo tili",
@@ -937,6 +967,14 @@
     "loginWithExternal": "Kirjaudu ulkoisen palveluntarjoajan kautta",
     "loginWithExternalDesc": "Kirjaudu sisään käyttämällä määrittämääsi ulkoista identiteettipalvelua",
     "loginWithProvider": "Kirjaudu sisään palvelulla {{name}}",
+    "pluginLogin": {
+      "signIn": "Kirjaudu sisään",
+      "verify": "Vahvista",
+      "code": "Koodi",
+      "useKey": "Käytä turvavälineavainta",
+      "keyPrompt": "Käytä turvavälineavainta tai passkeytä jatkaaksesi.",
+      "keyFailed": "Turvavälineavain-vaihe epäonnistui. Yritä uudelleen."
+    },
     "resetPasswordButton": "Nollaa salasana",
     "sendResetCode": "Lähetä nollauskoodi",
     "resetCodeDesc": "Syötä käyttäjänimesi saadaksesi salasanannollauskoodin. Koodi kirjataan Docker-kontin lokiin.",
@@ -1006,7 +1044,10 @@
     "embeddedServerPortInUse": "Porttia {{port}} käyttää jo toinen ohjelma. Kyseessä on yleensä Termixin Docker-kontti tai edellisestä istunnosta jäänyt Termix-prosessi. Sulje se ja käynnistä Termix uudelleen.",
     "embeddedServerPortInUseUnknownPort": "Termixin tarvitsema portti on jo toisen ohjelman käytössä. Sulje porttia käyttävä ohjelma ja käynnistä Termix uudelleen.",
     "embeddedServerOldDatabase": "Paikalliset tietosi ovat peräisin Termix 2.8 tai vanhemmasta versiosta, ja niiden on käyty ensin versiota 2.9. Asenna Termix 2.9.1, avaa se kerran, jotta se voi siirtää tietosi, ja päivitä sitten uudelleen tähän versioon.",
-    "embeddedServerCrashed": "Paikallinen palvelin pysähtyi odottamatta. Käynnistä Termix uudelleen ja tarkista työpöytäloki, jos ongelma toistuu.",
+    "embeddedServerCrashed": "Paikallinen palvelin pysähtyi odottamatta. Käynnistä Termix uudelleen. Jos ongelma toistuu, alla olevat rivit ja lokikansio kertovat syyn.",
+    "embeddedServerNativeModule": "Termixin osa ei vastaa tämän sovellusversion kanssa. Tämä tapahtuu, kun uusi siirrettävä sovellus pakataan vanhan päälle. Asenna Termix uudelleen tai pura siirrettävä sovellus tyhjään kansioon.",
+    "embeddedServerLastLines": "Paikallisen palvelimen viimeiset rivit",
+    "embeddedServerOpenLogFolder": "Avaa lokikansio",
     "resetCodeSent": "Palautuskoodi lähetetty Docker-lokeihin",
     "codeVerified": "Koodi vahvistettu onnistuneesti",
     "passwordResetSuccess": "Salasana nollattu onnistuneesti",
@@ -1092,6 +1133,7 @@
   },
   "looks": {
     "layoutHint": "Koko sovelluksen asettelu. Teemat ja asettelut tulevat lisäosista.",
+    "installHelp": "Kuinka asentaa asettelut ja teemat",
     "defaultsLabel": "Oletus kaikille",
     "defaultsHint": "Mitä ihmiset näkevät, ennen kuin valitsevat oman asettelun tai teeman.",
     "followDefault": "Käytä oletusta",
@@ -1201,6 +1243,10 @@
         "title": "Päästä internetiin",
         "consequence": "Se voi lähettää pyyntöjä ulkopuolisille palveluille."
       },
+      "network:sockets": {
+        "title": "Avaa omia verkkoyhteyksiä",
+        "consequence": "Se voi kuunnella portteja ja muodostaa suoria yhteyksiä mihin tahansa osoitteeseen ilman, että Termix tarkistaa jokaista yhteyttä."
+      },
       "network:serve": {
         "title": "Hyväksyä yhteyksiä",
         "consequence": "Se avaa portin Termix-palvelimella."
@@ -1243,7 +1289,7 @@
       },
       "network:probe": {
         "title": "Tarkista, vastaavatko portit",
-        "consequence": "Voi avata pelkän yhteyden mihin tahansa osoitteeseen palvelimelta, nähdäkseen, onko se tavoitettavissa."
+        "consequence": "Voi muodostaa suoran yhteyden mihin tahansa osoitteeseen palvelimelta saadakseen tietää, onko se tavoitettavissa, sekä tarkistaa isäntien nimet."
       },
       "hosts:status-provide": {
         "title": "Tarjoa isännän tila",
@@ -1297,6 +1343,10 @@
         "title": "Tallentaa omat salasanansa",
         "consequence": "Termix salaa ne. Lisäosa ei koskaan pidä avainta hallussaan."
       },
+      "config:secrets": {
+        "title": "Lue palvelimen salaisuuksia",
+        "consequence": "Ympäristömuuttujat ja palvelimen tiedostot, lukuun ottamatta Termixin omia avaimia."
+      },
       "settings:read-core": {
         "title": "Lukea Termixin asetukset",
         "consequence": "Palvelimen asetukset, ei isäntiäsi tai kirjautumistietoja."
@@ -1317,6 +1367,10 @@
         "title": "Lisää väriteemoja",
         "consequence": "Vain värejä ja tyylejä. Teema ei suorita koodia."
       }
+    },
+    "webView": {
+      "unavailable": "Tätä sivua ei ole enää saatavilla. Avaa se uudelleen sen lisäosasta.",
+      "isolationUnavailable": "Tämä selain ei voi avata sivua turvallisesti täällä. Käytä uutta Chromea tai Edgetä tai työpöytäsovellusta."
     },
     "runtime": {
       "needsPlugin": "{{name}} ei ole saatavilla",
@@ -1341,7 +1395,7 @@
         "running": "Käynnissä",
         "disabled": "Poistettu käytöstä",
         "failed": "Pysähtyi odottamatta",
-        "blocked": "Odottaa toista lisäosaa",
+        "blocked": "Ei voi käynnistää",
         "server": "Käynnistyy palvelimellasi",
         "safeMode": "Pois käytöstä turvatoiminnossa"
       },
@@ -1363,7 +1417,8 @@
         "version": "Versio",
         "status": "Tila",
         "category": "Kategoria",
-        "downloads": "Lataukset"
+        "downloads": "Lataukset",
+        "memory": "Muisti"
       },
       "risk": {
         "critical": "Kriittinen",
@@ -1426,9 +1481,12 @@
         "updated": "{{name}} päivitetty versioon {{version}}",
         "updatedMany_one": "{{count}} lisäosa päivitetty",
         "updatedMany_other": "{{count}} lisäosaa päivitetty",
+        "needsReview_one": "1 lisäosa pyytää uusia käyttöoikeuksia. Tarkista se päivittääksesi.",
+        "needsReview_other": "{{count}} lisäosaa pyytää uusia käyttöoikeuksia. Tarkista jokainen päivittääksesi.",
         "uninstalled": "{{name}} poistettu",
         "dataDeleted": "{{name}} -lisäosan tiedot poistettu",
-        "failedToStart": "{{name}}:ää ei voitu käynnistää. Avaa se nähdäksesi syyn."
+        "failedToStart": "{{name}}:ää ei voitu käynnistää. Avaa se nähdäksesi syyn.",
+        "held": "{{name}} odottaa {{minutes}} minuuttia ennen muutoksen voimaantuloa, jotta muut ylläpitäjät näkevät sen"
       },
       "errors": {
         "generic": "Jokin meni pieleen",
@@ -1468,6 +1526,9 @@
       "uninstall": "Poista asennus",
       "enable": "Ota käyttöön",
       "disable": "Poista käytöstä",
+      "disableOnDevice": "Sammuta tässä",
+      "deviceToggleHint": "Sammuttaa sen vain tässä työpisteessä. Palvelimesi pitää sen päällä.",
+      "offOnThisDevice": "Pois päältä tässä työpisteessä. Palvelimesi ajaa sen edelleen.",
       "restart": "Käynnistä uudelleen",
       "update": "Päivitä",
       "updateAll": "Päivitä kaikki",
@@ -1481,6 +1542,25 @@
       "pin": "Pidä tämä versio",
       "pinHint": "Pysyy versiossa {{version}} ja ohittaa kaikki päivitykset, kunnes kytket tämän pois päältä.",
       "pinnedTo": "Kiinnitetty versioon {{version}}",
+      "legacy": {
+        "notice_one": "1 lisäosa on vanhemman Termixin versiolle ja pysyy pois päältä, kunnes se päivitetään: {{names}}.",
+        "notice_other": "{{count}} lisäosaa on vanhemman Termixin versiolle ja pysyvät pois päältä, kunnes ne päivitetään: {{names}}.",
+        "why": "Ne on tehty lisäosien API 1:lle, joka toimi palvelimen sisällä. Termix ajaa nyt jokaisen lisäosan omassa prosessissaan, joten jokaiselle tarvitaan versio, joka on tehty lisäosien API 2:lle. Päivitä viralliset täältä ja pyydä yhteisön lisäosan tekijältä uusi versio.",
+        "guide": "Miten lisäosat siirtyvät API 2:een",
+        "update_one": "Päivitä se nyt",
+        "update_other": "Päivitä kaikki {{count}} nyt"
+      },
+      "provenance": {
+        "verified": "Rakennus tarkistettu",
+        "verifiedHint": "Sen rakennuksen alkuperä on allekirjoitettu Termixin rekisterin julkaisuprosessilla ja se vastaa tätä tiedostoa. Avaa rakennus.",
+        "unchecked": "Rakennusta ei tarkistettu",
+        "uncheckedHint": "Sen rakennuksen alkuperää ei voitu tarkistaa latauksen yhteydessä. Sen rekisterin allekirjoitus oli tarkistettu."
+      },
+      "updateCheck": {
+        "notice_one": "Termix {{version}} on julkaistu. 1 lisäosa pysyy pois päältä, kunnes päivität sen: {{names}}.",
+        "notice_other": "Termix {{version}} on julkaistu. {{count}} lisäosaa pysyy pois päältä, kunnes päivität ne: {{names}}.",
+        "needs": "{{name}} (vaatii Termix {{range}})"
+      },
       "version": "Versio",
       "versionPickHint": "Asenna vanhempi julkaisu uusimman sijaan. Se pysyy kyseisessä versiossa, kunnes irrotat kiinnityksen.",
       "versionPickHintInstalled": "Vaihda toiseen julkaisuun. Uusimman ulkopuolisen version valitseminen kiinnittää sen.",
@@ -1554,7 +1634,13 @@
         "unreachable": "Sen lukeminen epäonnistui: {{error}}",
         "filter": "Rekisteri",
         "allRegistries": "Kaikki rekisterit",
-        "browseHint": "Ota yhteisön lisäosat käyttöön tai lisää oma rekisterisi Rekisterit-välilehdellä."
+        "browseHint": "Ota yhteisön lisäosat käyttöön tai lisää oma rekisterisi Rekisterit-välilehdellä.",
+        "looksName": "Yhteisön asettelut ja teemat",
+        "looksHint": "Mahdollistaa Termixin ulkopuolisten asettelujen ja teemojen toiminnan hiekkalaatikon ulkopuolella, kuten virallisten. Asettelu piirtää koko sovelluksen, joten se näkee ja voi tehdä kaiken, mitä sinäkin. Asenna vain luottamasi. Lataa sivu uudelleen tämän muutoksen jälkeen.",
+        "looksConfirmTitle": "Sallitaanko yhteisön asettelujen toiminta hiekkalaatikon ulkopuolella?",
+        "looksConfirmBody": "Yhteisön asettelu tai teema toimii sivulla täydellisellä pääsyoikeudella Termixiin kirjautuneena käyttäjänä. Tämä voi olla riskialtista. Ota tämä käyttöön vain, jos luotat asentamiisi asetteluihin ja teemoihin.",
+        "looksConfirm": "Ota käyttöön",
+        "looksSaved": "Tallennettu. Lataa sivu uudelleen voimaan saattamiseksi."
       },
       "upToDate": "Kaikki on ajan tasalla.",
       "lastChecked": "Viimeksi tarkistettu {{time}}",
@@ -1637,8 +1723,29 @@
       "unsupportedHint": "Tämän lisäosan mikään julkaisu ei toimi tässä Termix-versiossa. Päivitä Termix asentamaan se.",
       "needsTermix": "Vaatii Termix {{range}}",
       "showUnsupported": "Näytä tukevat ({{count}})",
-      "showMore": "Näytä {{count}} lisää ({{total}} jäljellä)"
-    }
+      "showMore": "Näytä {{count}} lisää ({{total}} jäljellä)",
+      "memory": {
+        "summary": "Muisti: {{total}} / {{limit}} | lisäosat {{plugins}} | {{running}} käynnissä",
+        "summaryContainer": "Muisti: {{total}} / {{limit}} | lisäosan RSS {{plugins}}, jaettu muisti laskettu jokaisessa | {{running}} käynnissä",
+        "lowTitle": "Tällä palvelimella on vähän muistia",
+        "lowBody": "Termix ja sen lisäosat käyttävät {{total}} / {{limit}}. Lisää palvelimelle muistia tai ota pois päältä käyttämättömiä lisäosia.",
+        "idle": "Toimeton",
+        "idleHint": "Ei nyt käynnissä. Se käynnistyy, kun jotain tarvitsee sitä.",
+        "keptOn": "Pysyy käynnissä: {{reason}}",
+        "stopsWhenIdle": "Lopettaa toimettomuuden yhteydessä"
+      }
+    },
+    "firstLoad": {
+      "title": "Lisäosien valmistelu",
+      "progress": "{{done}} / {{total}}",
+      "hint": "Lisäosat käynnistyvät ensimmäistä kertaa. Tämän jälkeen Termix avautuu välittömästi.",
+      "skip": "Jatka"
+    },
+    "framesBlocked": "Lisäosat eivät voi ladata tiedostojaan. Termixin edessä oleva kirjautumisproxy estää todennäköisesti ne.",
+    "framesBlockedHelp": "Korjausohjeet",
+    "framesFailed_one": "{{names}} ei voinut ladata, joten sen osat on piilotettu",
+    "framesFailed_other": "{{count}} lisäosaa ei voinut ladata, joten niiden osat on piilotettu: {{names}}",
+    "framesFailedReload": "Lataa uudelleen"
   },
   "settings": {
     "secretSet": "Asetettu",
@@ -1708,7 +1815,11 @@
   "rbac": {
     "roles": {
       "admin": "Ylläpitäjä",
-      "user": "Käyttäjä"
+      "user": "Käyttäjä",
+      "viewer": "Katselija",
+      "operator": "Käyttäjä",
+      "auditor": "Tarkastaja",
+      "helpdesk": "Tukipalvelu"
     }
   },
   "tileGrid": {
@@ -1734,5 +1845,80 @@
     },
     "reset": "Palauta",
     "done": "Valmis"
+  },
+  "diagnostics": {
+    "title": "Vianmääritys",
+    "makeReport": "Luo vianmääritysraportti",
+    "slowBoot": "Kestääkö kauan? Luo vianmääritysraportti",
+    "troubleSigningIn": "Ongelmia kirjautumisessa? Luo vianmääritysraportti",
+    "reportTab": "Raportti",
+    "logsTab": "Palvelimen lokit",
+    "intro": "Tämä luo yhden tiedoston, joka sisältää Termixin tarvitsemat tiedot ongelman löytämiseksi: virheet, lokit, lisäosien tilat ja pyyntöjen reitin palvelimelle. Lataa se ja liitä se GitHub-ongelmaraporttiin tai lähetä Discordissa.",
+    "notAdmin": "Palvelimen lokit ja palvelimen tiedot vaativat ylläpitäjän oikeudet. Pyydä ylläpitäjääsi luomaan raportti, jos ongelma on palvelimella.",
+    "signedOut": "Et ole kirjautunut sisään, joten mukaan otetaan vain selaimen osa.",
+    "whatHappened": "Mitä tapahtui",
+    "whatHappenedHint": "Valinnainen. Mitä teit ja mikä meni pieleen?",
+    "include": "Sisällytä",
+    "adminOnly": "Vaatii ylläpitäjän",
+    "privacy": "Yksityisyys",
+    "mask": "Piilota nimet ja osoitteet",
+    "maskHint": "IP-osoitteet, isäntien nimet, käyttäjänimet ja sähköpostiosoitteet muutetaan muotoon isäntä-1, käyttäjä-1 jne. Salasanat, avaimet ja tunnisteet poistetaan aina.",
+    "domText": "Sisällytä sivun teksti",
+    "domTextHint": "Lisää näytön tekstin sivun asettelun mukaan. Oletuksena pois päältä, koska se voi paljastaa tietojasi.",
+    "warnOnly": "Vain palvelimen lokin varoitukset ja virheet",
+    "warnOnlyHint": "Pienentää tiedoston kokoa.",
+    "focus": "Lisäosa",
+    "focusHint": "Näyttää tämän lisäosan ensimmäisenä ja luo ongelmaraportin sen arkistoon.",
+    "allPlugins": "Kaikki lisäosat",
+    "findings": "Tarkastusten löytämät",
+    "preview": "Mitä lähetetään",
+    "previewCut": "(Esikatselu päättyy tähän. Tiedosto sisältää kaiken.)",
+    "cut": "Tiedosto oli yli 5 Mt, joten vanhimmat lokirivit leikattiin pois.",
+    "footerHint": "Tarkista esikatselu ennen lähettämistä.",
+    "copy": "Kopioi",
+    "copied": "Raportti kopioitu",
+    "copyFailed": "Raporttia ei voitu kopioida",
+    "download": "Lataa",
+    "downloaded": "Raportti ladattu",
+    "openIssue": "Avaa GitHub-ongelmaraportti",
+    "logsSearch": "Hae lokeista",
+    "logsLevel": "Taso",
+    "logsAll": "Kaikki tasot",
+    "logsWarn": "Varoitukset ja virheet",
+    "logsError": "Virheet",
+    "logsPlugin": "Lisäosa",
+    "logsCount": "{{count}} riviä",
+    "logsFailed": "Lokien lataaminen epäonnistui",
+    "logsPause": "Keskeytä",
+    "logsResume": "Jatka",
+    "logsEmpty": "Lokirivejä ei vielä ole.",
+    "parts": {
+      "server": "Palvelin",
+      "plugins": "Lisäosat",
+      "sections": "Lisäosien tiedot",
+      "logs": "Palvelimen lokit",
+      "request": "Yhteys",
+      "probes": "Yhteydentestit",
+      "errors": "Selaimen virheet",
+      "console": "Selaimen konsoli",
+      "network": "Verkko",
+      "page": "Selain ja ikkuna",
+      "dom": "Sivun asettelu",
+      "desktop": "Työpöytäsovellus"
+    },
+    "partHints": {
+      "server": "Versio, tietokanta, SSL ja asetukset",
+      "plugins": "Versiot ja tilat palvelimella ja selaimessa",
+      "sections": "Lisäosat lisäävät lisätietoja",
+      "logs": "Palvelimen lokit käynnistyksestä alkaen ja viimeisimmät rivit",
+      "request": "Otsikkokentät, jotka osoittavat välityspalvelimen Termixin edessä",
+      "probes": "Testit, jotka varmistavat Termixin ja lisäosien latautumisen",
+      "errors": "Käsittämättömät virheet ja estetyt lataukset",
+      "console": "Viimeisimmät konsolirivit sivulta ja lisäosista",
+      "network": "Viimeisimmät pyynnöt ja niiden tilat",
+      "page": "Selain, näytön koko ja tallennusavaimet",
+      "dom": "Sivun asettelu ilman tekstiä",
+      "desktop": "Päivitystila ja sovelluksen oma lokitiedosto"
+    }
   }
 }

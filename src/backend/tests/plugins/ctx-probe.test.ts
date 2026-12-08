@@ -1,5 +1,5 @@
 /**
- * ctx.network.tcpProbe, ctx.ssh.probe and ctx.hosts.probeTargets: gated by
+ * ctx.network.tcpProbe, ctx.network.lookup, ctx.ssh.probe and ctx.hosts.probeTargets: gated by
  * capability, and only ever offered hosts the actor may connect to.
  */
 
@@ -51,11 +51,20 @@ vi.mock("../../utils/permission-manager.js", () => ({
     }),
   },
 }));
+const dns = vi.hoisted(() => ({
+  lookup: vi.fn(),
+}));
+vi.mock("node:dns/promises", () => ({ lookup: dns.lookup }));
 vi.mock("../../utils/audit-logger.js", () => ({ logAudit: async () => {} }));
 
 import { createPluginContext, createPluginHandle } from "../../plugins/ctx.js";
 import { invalidatePluginPermissionCache } from "../../plugins/permissions.js";
 import { runAsActor } from "../../plugins/actor.js";
+import {
+  clearSshTransports,
+  provideSshTransport,
+} from "../../hosts/connect/transport-providers.js";
+import { PassThrough } from "node:stream";
 import type { PluginManifest } from "@termix-ssh/plugin-sdk/manifest";
 
 function contextFor(capabilities: string[]) {
@@ -85,6 +94,9 @@ const row = (id: number, userId: string) => ({
   jumpHosts: null,
   statusCheckEnabled: true,
   statusCheckInterval: null,
+  syncId: null as string | null,
+  connectionOrigin: null as string | null,
+  localOnly: false,
 });
 
 let server: net.Server;
@@ -92,6 +104,7 @@ let port = 0;
 
 beforeEach(async () => {
   grants.clear();
+  dns.lookup.mockReset();
   invalidatePluginPermissionCache();
   state.owned = [row(1, "alice")];
   state.shared = [row(2, "bob"), row(3, "bob")];
@@ -104,6 +117,77 @@ beforeEach(async () => {
 
 afterEach(() => {
   server.close();
+  clearSshTransports();
+});
+
+// A relay through a linked server: claims synced hosts set to the server.
+function relay(greets: boolean) {
+  const open = vi.fn(async () => {
+    const stream = new PassThrough();
+    setTimeout(() => {
+      if (greets) stream.write("SSH-2.0-OpenSSH\r\n");
+      else stream.destroy();
+    }, 5);
+    return stream;
+  });
+  provideSshTransport("sync", {
+    claims: (_id, host) =>
+      !!host?.syncId && host.connectionOrigin !== "local" && !host.localOnly,
+    open,
+  });
+  return open;
+}
+
+describe("hosts a relay carries (#1946)", () => {
+  beforeEach(() => {
+    // Unreachable from here: only the relay can get to it.
+    state.shared = [
+      {
+        ...row(2, "bob"),
+        ip: "192.0.2.1",
+        syncId: "sync-2",
+        connectionOrigin: "remote",
+      },
+    ];
+  });
+
+  it("marks them for ctx.ssh.probe only when a transport is provided", async () => {
+    grants.set("demo", ["hosts:read"]);
+    const ctx = contextFor(["hosts:read"]);
+    const before = await runAsActor("alice", "request", () =>
+      ctx.hosts.probeTargets(),
+    );
+    expect(before.find((t) => t.id === 2)?.relayed).toBeUndefined();
+    relay(true);
+    const after = await runAsActor("alice", "request", () =>
+      ctx.hosts.probeTargets(),
+    );
+    expect(after.find((t) => t.id === 2)?.relayed).toBe(true);
+    expect(after.find((t) => t.id === 1)?.relayed).toBeUndefined();
+  });
+
+  it("checks them through the relay, not with a ping from here", async () => {
+    grants.set("demo", ["ssh:connect"]);
+    const ctx = contextFor(["ssh:connect"]);
+    const open = relay(true);
+    expect(
+      await runAsActor("alice", "request", () =>
+        ctx.ssh.probe(2, { timeoutMs: 1000 }),
+      ),
+    ).toBe(true);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("is offline when the relay closes without the host greeting", async () => {
+    grants.set("demo", ["ssh:connect"]);
+    const ctx = contextFor(["ssh:connect"]);
+    relay(false);
+    expect(
+      await runAsActor("alice", "request", () =>
+        ctx.ssh.probe(2, { timeoutMs: 1000 }),
+      ),
+    ).toBe(false);
+  });
 });
 
 describe("ctx.network.tcpProbe", () => {
@@ -129,6 +213,45 @@ describe("ctx.network.tcpProbe", () => {
     await expect(
       contextFor(["network:probe"]).network.tcpProbe("127.0.0.1", 0),
     ).rejects.toThrow(/port/);
+  });
+});
+
+describe("ctx.network.lookup", () => {
+  it("refuses without network:probe", async () => {
+    await expect(
+      contextFor([]).network.lookup("web.example.com"),
+    ).rejects.toThrow(/network:probe/);
+    expect(dns.lookup).not.toHaveBeenCalled();
+  });
+
+  it("answers the first address of the family asked for", async () => {
+    grants.set("demo", ["network:probe"]);
+    dns.lookup.mockResolvedValueOnce({ address: "2001:db8::5", family: 6 });
+    const ctx = contextFor(["network:probe"]);
+    expect(await ctx.network.lookup(" web.example.com ", { family: 6 })).toBe(
+      "2001:db8::5",
+    );
+    expect(dns.lookup).toHaveBeenLastCalledWith("web.example.com", {
+      family: 6,
+    });
+  });
+
+  it("answers null when the name has no address", async () => {
+    grants.set("demo", ["network:probe"]);
+    dns.lookup.mockRejectedValueOnce(
+      Object.assign(new Error("not found"), { code: "ENOTFOUND" }),
+    );
+    expect(
+      await contextFor(["network:probe"]).network.lookup("gone.example.com"),
+    ).toBeNull();
+  });
+
+  it("rejects a bad name", async () => {
+    grants.set("demo", ["network:probe"]);
+    const ctx = contextFor(["network:probe"]);
+    await expect(ctx.network.lookup("")).rejects.toThrow(/host name/);
+    await expect(ctx.network.lookup("a b")).rejects.toThrow(/host name/);
+    expect(dns.lookup).not.toHaveBeenCalled();
   });
 });
 

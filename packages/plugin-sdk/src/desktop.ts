@@ -35,6 +35,10 @@ export interface ElectronAPI {
   getAppVersion: () => Promise<string>;
   setZoomFactor?: (factor: number) => void;
   getPlatform: () => Promise<string>;
+  /** termix:// links: the callback gets new ones, the promise earlier ones. */
+  onDeepLink?: (
+    callback: (link: { url: string; source: string }) => void,
+  ) => Promise<Array<{ url: string; source: string }>>;
   /** Whether the app-drawn title bar shows in this window. */
   getTitleBarVisible?: () => Promise<boolean>;
   /** Calls back when the title bar shows or hides; returns an unsubscribe. */
@@ -57,6 +61,15 @@ export interface ElectronAPI {
   ) => Promise<ConnectionTestResult>;
   onCloseActiveTab?: (callback: () => void) => () => void;
   clearSessionCookies: () => Promise<void>;
+  /**
+   * Opens a login proxy's sign in page (Authelia, Authentik, ...) for a
+   * server. Resolves with the proxy's cookies as one Cookie header value once
+   * Termix answers through it, or cancelled. Termix 26.12.0.
+   */
+  proxySignIn?: (
+    serverUrl: string,
+    title?: string,
+  ) => Promise<{ cookie?: string; cancelled?: boolean; error?: string }>;
   getSessionCookie: (
     name: string,
     targetUrl?: string,

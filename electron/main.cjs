@@ -2,40 +2,84 @@ const {
   app,
   BrowserWindow,
   WebContentsView,
+  utilityProcess,
+  MessageChannelMain,
   shell,
   ipcMain,
   dialog,
   Menu,
   session,
+  protocol,
   safeStorage,
   Tray,
   clipboard,
   nativeImage,
+  Notification,
 } = require("electron");
 const path = require("path");
 const { getUnpackedAppRoot } = require("./backend-paths.cjs");
 const { classifyBackendFailure } = require("./backend-failure.cjs");
+const {
+  killProcessTree,
+  wrapUtilityProcess,
+  stopBackendProcess,
+} = require("./backend-process.cjs");
 const fs = require("fs");
 const http = require("http");
 const net = require("net");
 const tls = require("tls");
 const zlib = require("zlib");
 const crypto = require("crypto");
-const { URL, pathToFileURL } = require("url");
-const { fork } = require("child_process");
+const {
+  isLocalBackendUrl,
+  isPluginDownloadUrl,
+} = require("./local-backend.cjs");
+
+// Proves a request to the local backend comes from this app, not another
+// program on the machine. New every launch, never written to disk.
+const LAUNCH_SECRET = crypto.randomBytes(32).toString("hex");
+const { URL } = require("url");
+const appProtocol = require("./app-protocol.cjs");
+const { createIpcGuard } = require("./ipc-guard.cjs");
+const { IPC_ARGS } = require("./ipc-args.cjs");
+const {
+  REVOCATIONS_URL,
+  createReleaseVerifier,
+  sigstoreBundleVerifier,
+} = require("./update-verify.cjs");
+const { migrateFileStorage } = require("./storage-migrate.cjs");
+const { createPluginSandboxHost } = require("./plugin-sandbox.cjs");
+const { checkRuntime } = require("./plugin-runtime.cjs");
+const { shouldRelax, relaxFrameHeaders } = require("./frame-headers.cjs");
+const { openInEditor } = require("./open-in-editor.cjs");
+const { readLogTail } = require("./log-tail.cjs");
+const deepLink = require("./deep-link.cjs");
+const pluginNodePin = require("./plugin-node.json");
 const linkedServer = require("./linked-server.cjs");
+const {
+  parseResolvedProxy,
+  validateProxyTargetUrl,
+} = require("./proxy-resolver.cjs");
 const desktopSettings = require("./desktop-settings.cjs");
+const { hardwareAccelerationOff, watchGpuCrashes } = require("./gpu.cjs");
 const autoUpdates = require("./auto-updater.cjs");
-const { isCloseActiveTabInput } = require("./keyboard-shortcuts.cjs");
-const { quitApp } = require("./app-quit.cjs");
+const { windowsLinuxMenuTemplate } = require("./keyboard-shortcuts.cjs");
+const { quitApp, closeAction, showTrayNotice } = require("./app-quit.cjs");
 const { selectLinuxPasswordStore } = require("./linux-password-store.cjs");
+const { forcedScaleFactor } = require("./linux-scale.cjs");
+const { createTempFileManager } = require("./temp-files.cjs");
 // Saved by the file manager after the user picks an editor in a file dialog.
 const EXTERNAL_EDITOR_SETTING = "fileManager.externalEditorPath";
 
 // The height of the title bar the app draws itself. The renderer uses the
 // same number, so the bar and the window controls always line up.
 const TITLE_BAR_HEIGHT = 40;
-const { isExternalLoginUrl, isCallbackPort } = require("./external-login.cjs");
+const {
+  isExternalLoginUrl,
+  isCallbackPort,
+  waitForExternalLogin,
+} = require("./external-login.cjs");
+const { signInThroughProxy } = require("./proxy-login.cjs");
 
 // The main process's Node.js networking (the global `fetch`) only
 // trusts Node's bundled Mozilla CA list by default, not the OS/system trust
@@ -309,7 +353,12 @@ function rememberElectronAuthCookieFromHeader(url, header) {
   const origin = getCookieOrigin(url);
   if (!origin) return;
 
-  const cookie = parseSetCookieHeader(header);
+  const parsed = parseSetCookieHeader(header);
+  // Over HTTPS the server names it __Host-jwt; it reads either name.
+  const cookie =
+    parsed && parsed.name === "__Host-jwt"
+      ? { ...parsed, name: "jwt" }
+      : parsed;
   if (!cookie || cookie.name !== "jwt") return;
 
   const key = getElectronAuthCookieKey(cookie.name, origin);
@@ -416,15 +465,18 @@ function isInsecureModeEnabled() {
 }
 
 function isPrivateNetworkHost(hostname) {
+  const normalized = String(hostname || "")
+    .replace(/^\[|\]$/g, "")
+    .toLowerCase();
   if (
-    hostname === "localhost" ||
-    hostname === "127.0.0.1" ||
-    hostname === "::1"
+    normalized === "localhost" ||
+    normalized === "127.0.0.1" ||
+    normalized === "::1"
   ) {
     return true;
   }
 
-  const ipv4Match = hostname.match(
+  const ipv4Match = normalized.match(
     /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/,
   );
   if (ipv4Match) {
@@ -437,7 +489,10 @@ function isPrivateNetworkHost(hostname) {
     );
   }
 
-  if (hostname.startsWith("fc") || hostname.startsWith("fd")) {
+  if (
+    normalized.includes(":") &&
+    (normalized.startsWith("fc") || normalized.startsWith("fd"))
+  ) {
     return true;
   }
 
@@ -473,10 +528,10 @@ if (process.platform === "linux") {
 
   app.commandLine.appendSwitch("--enable-features=VaapiVideoDecoder");
 
-  // Fix click-coordinate misalignment with fractional display scaling on KDE/Wayland.
-  // Chromium's hit-testing uses unscaled coords while the compositor scales visually,
-  // so forcing scale factor 1 keeps them in sync. See: https://github.com/brave/brave-browser/issues/50028
-  app.commandLine.appendSwitch("--force-device-scale-factor", "1");
+  const scaleFactor = forcedScaleFactor(process.env);
+  if (scaleFactor) {
+    app.commandLine.appendSwitch("--force-device-scale-factor", scaleFactor);
+  }
 
   const passwordStore = selectLinuxPasswordStore(app.commandLine, process.env);
   if (passwordStore) {
@@ -486,8 +541,15 @@ if (process.platform === "linux") {
   }
 }
 
-if (process.platform === "win32" || process.env.ELECTRON_DISABLE_GPU === "1") {
+if (
+  hardwareAccelerationOff(process.env, desktopSettings.getDesktopSettings())
+) {
   app.disableHardwareAcceleration();
+} else {
+  watchGpuCrashes(app, {
+    save: (settings) => desktopSettings.saveDesktopSettings(settings),
+    log: logToFile,
+  });
 }
 
 if (isInsecureModeEnabled()) {
@@ -500,7 +562,17 @@ if (isInsecureModeEnabled()) {
 }
 app.commandLine.appendSwitch("--enable-features=NetworkService");
 
+// Before ready: the UI is served from app://termix, not file://.
+appProtocol.registerAppScheme(protocol);
+
 let mainWindow = null;
+// Startup opens the main window once the backend is up and the page is
+// served. A window asked for before that (Dock icon, Window menu) would load
+// nothing and stay blank, left over beside startup's own window.
+let canOpenWindow = false;
+// Hidden windows open and close while saved settings move over, which must
+// not count as the user closing the app.
+let movingStorage = false;
 const { createIsolatedWindows } = require("./isolated-window.cjs");
 const { createEmbeddedViews } = require("./embedded-view.cjs");
 const isolatedWindows = createIsolatedWindows({
@@ -509,29 +581,91 @@ const isolatedWindows = createIsolatedWindows({
   getMainWindow: () => mainWindow,
 });
 
+const { createKeptWebLogins } = require("./kept-web-logins.cjs");
+const keptWebLogins = createKeptWebLogins({
+  fs,
+  path,
+  dir: app.getPath("userData"),
+  safeStorage,
+  session,
+  log: logToFile,
+});
 const embeddedViews = createEmbeddedViews({
   WebContentsView,
   session,
   getMainWindow: () => mainWindow,
+  keptLogins: {
+    enabled: () =>
+      desktopSettings.getDesktopSettings().keepWebLogins === true &&
+      keptWebLogins.available(),
+    secret: keptWebLogins.secret,
+    remember: keptWebLogins.remember,
+    clear: keptWebLogins.clear,
+  },
+  log: logToFile,
 });
 
-// Only the app's own page may place native views, never a frame inside it.
-function fromMainFrame(event) {
-  return !!mainWindow && event.senderFrame === mainWindow.webContents.mainFrame;
+// Main has no translations, so like the certificate prompt this is English.
+function warnKeptLoginsNotCleared(result, turnedOff) {
+  if (!result || (result.cleared && result.saved)) return;
+  let settingSaved = true;
+  if (turnedOff) {
+    try {
+      desktopSettings.saveDesktopSettings({ keepWebLogins: false });
+    } catch (error) {
+      settingSaved = false;
+      logToFile("[web-logins] could not turn the setting off:", String(error));
+    }
+  }
+  const lines = [
+    "Termix could not clear all the web page logins it saved.",
+    turnedOff && settingSaved
+      ? 'It turned off "Keep logins of web pages after restart". Termix tries to clear them again the next time you sign out.'
+      : "Termix tries to clear them again the next time you sign out.",
+  ];
+  if (!result.saved || !settingSaved) {
+    lines.push("Saved logins may still work after a restart.");
+  }
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    void dialog.showMessageBox(mainWindow, {
+      type: "warning",
+      message: "Saved web page logins were not cleared",
+      detail: lines.join(" "),
+    });
+  }
 }
 
-ipcMain.handle("embedded-view-open", (event, options) => {
-  if (!fromMainFrame(event)) throw new Error("Not allowed");
-  return embeddedViews.open(options);
+// Only the app's own page, in the main window's top frame, may call main.
+const DEV_APP_ORIGIN = "http://localhost:5173";
+function isOwnPageUrl(url) {
+  if (isDev) {
+    try {
+      return new URL(url).origin === DEV_APP_ORIGIN;
+    } catch {
+      return false;
+    }
+  }
+  return appProtocol.isAppUrl(url);
+}
+const ipc = createIpcGuard({
+  ipcMain,
+  getMainWindow: () => mainWindow,
+  isAppUrl: isOwnPageUrl,
+  args: IPC_ARGS,
+  log: logToFile,
 });
-ipcMain.handle("embedded-view-bounds", (event, id, bounds) => {
-  if (fromMainFrame(event)) embeddedViews.setBounds(String(id), bounds);
+
+ipc.handle("embedded-view-open", (_event, options) =>
+  embeddedViews.open(options),
+);
+ipc.handle("embedded-view-bounds", (_event, id, bounds) => {
+  embeddedViews.setBounds(id, bounds);
 });
-ipcMain.handle("embedded-view-visible", (event, id, visible) => {
-  if (fromMainFrame(event)) embeddedViews.setVisible(String(id), visible);
+ipc.handle("embedded-view-visible", (_event, id, visible) => {
+  embeddedViews.setVisible(id, visible);
 });
-ipcMain.handle("embedded-view-close", (event, id) => {
-  if (fromMainFrame(event)) embeddedViews.destroy(String(id));
+ipc.handle("embedded-view-close", (_event, id) => {
+  embeddedViews.destroy(id);
 });
 
 // Requests from the embedded backend over the fork IPC channel (the other
@@ -539,6 +673,8 @@ ipcMain.handle("embedded-view-close", (event, id) => {
 // ctx.desktop.openIsolatedWindow is the one caller today.
 const BACKEND_REQUEST_HANDLERS = {
   "open-isolated-window": (payload) => isolatedWindows.open(payload),
+  // A plugin's backend lets its frames show one page (ctx.desktop.grantView).
+  "web-view-grant": (payload) => embeddedViews.addGrant(payload),
   // Plugins open OS clients themselves now (desktop:local), so none is wired here.
   "launch-external-client": (payload) => ({
     success: false,
@@ -546,22 +682,57 @@ const BACKEND_REQUEST_HANDLERS = {
   }),
   // Generic shell actions for a plugin's desktop:local file work.
   "shell-trash-item": async (payload) => {
-    await shell.trashItem(String(payload?.path ?? ""));
+    await shell.trashItem(localPath(payload));
     return { success: true };
   },
   "shell-show-item": (payload) => {
-    shell.showItemInFolder(String(payload?.path ?? ""));
+    shell.showItemInFolder(localPath(payload));
     return { success: true };
   },
   "shell-open-path": async (payload) => {
-    const error = await shell.openPath(String(payload?.path ?? ""));
+    const error = await shell.openPath(localPath(payload));
     return error ? { success: false, error } : { success: true };
   },
+  // The editor is only ever the one picked in a file dialog (set-setting).
+  "shell-open-editor": (payload) =>
+    openInEditor(localPath(payload), {
+      editorPath: () => {
+        const value = readSetting(EXTERNAL_EDITOR_SETTING);
+        return typeof value === "string" && value ? value : null;
+      },
+      openPath: (target) => shell.openPath(target),
+    }),
   "sync-proxy-config": (payload) => {
+    if (payload !== null && typeof payload !== "object") {
+      throw new Error("Bad link config");
+    }
     linkedServer.setLinkedServer(payload);
     return { success: true };
   },
+  // Resolves the OS/Chromium proxy (WinINET, macOS System Configuration,
+  // --proxy-server) for outbound requests made by the embedded Node backend.
+  "resolve-proxy": async (payload) => {
+    const targetUrl = validateProxyTargetUrl(payload?.url);
+    const pac = await session.defaultSession.resolveProxy(targetUrl);
+    return parseResolvedProxy(pac);
+  },
 };
+
+// A plain absolute path on this machine, never a URL or a relative path.
+function localPath(payload) {
+  const value = payload?.path;
+  if (
+    typeof value !== "string" ||
+    !value ||
+    value.length > 4096 ||
+    value.includes("\0") ||
+    !path.isAbsolute(value) ||
+    /^[a-z][a-z0-9+.-]+:\/\//i.test(value)
+  ) {
+    throw new Error("Bad path");
+  }
+  return path.normalize(value);
+}
 
 function isDevRunner() {
   return (
@@ -602,6 +773,8 @@ async function handleBackendRequest(msg) {
 }
 
 let backendProcess = null;
+// Starts the embedded backend's plugin processes (see plugin-sandbox.cjs).
+let pluginSandbox = null;
 let backendStartFailed = false;
 // Why the embedded backend died, once it has. Null while it is healthy
 // or still starting. The renderer polls this to tell "still booting"
@@ -614,9 +787,14 @@ let backendStopRequested = false;
 // classified after the fact.
 const BACKEND_STDERR_TAIL_LIMIT = 8192;
 let backendStderrTail = "";
+// Both streams, for the lines the failure screen shows.
+let backendOutputTail = "";
 let tray = null;
 let isQuitting = false;
-const tempFiles = new Map();
+const tempFileManager = createTempFileManager({
+  getTempRoot: () => path.join(app.getPath("temp"), "termix"),
+  log: logToFile,
+});
 // Paths the user picked in an open dialog this session. Only these may be
 // saved as the external editor, so the renderer cannot name an executable.
 const dialogChosenPaths = new Set();
@@ -630,103 +808,11 @@ const electronCacheBuildPath = path.join(
 );
 const termixSessionPartition = "persist:termix";
 
-function getTempRoot() {
-  const tempRoot = path.join(app.getPath("temp"), "termix");
-  fs.mkdirSync(tempRoot, { recursive: true });
-  return tempRoot;
-}
-
-function sanitizeFileName(fileName) {
-  const baseName = path.basename(String(fileName || "file"));
-  return baseName.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_") || "file";
-}
-
-function decodeFileContent(content, encoding) {
-  if (encoding === "base64") {
-    return Buffer.from(String(content || ""), "base64");
-  }
-  return Buffer.from(String(content || ""), "utf8");
-}
-
-function createManagedTempFile(fileName, content, encoding = "utf8") {
-  const tempId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const tempDir = fs.mkdtempSync(path.join(getTempRoot(), `${tempId}-`));
-  const filePath = path.join(tempDir, sanitizeFileName(fileName));
-  fs.writeFileSync(filePath, decodeFileContent(content, encoding));
-  tempFiles.set(tempId, { path: filePath, dir: tempDir });
-  return { tempId, path: filePath };
-}
-
 function dragIcon() {
   // Windows cancels a drag with an empty icon
   const buf = Buffer.alloc(16 * 16 * 4, 0x99);
   return nativeImage.createFromBitmap(buf, { width: 16, height: 16 });
 }
-
-function cleanupManagedTempFile(tempId) {
-  const temp = tempFiles.get(tempId);
-  if (!temp) return;
-  try {
-    fs.rmSync(temp.dir, { recursive: true, force: true });
-  } catch (error) {
-    logToFile("Failed to clean up temporary file:", error.message);
-  }
-  tempFiles.delete(tempId);
-}
-
-// Origins the renderer has explicitly marked as allowed to present an invalid
-// certificate, for web endpoints whose ignoreCert is set. Session scoped and
-// never persisted.
-//
-// Deliberately NOT wired into isInvalidCertificateAllowedForUrl: that function
-// also governs this process's own outbound TLS via getTlsVerificationOptions,
-// and widening it would grant more privilege than the feature needs.
-//
-// Entries expire rather than living until the app restarts (days, on a
-// desktop app). Main has no host-database access, so it cannot verify a
-// renderer's claim that an origin really is a configured web endpoint -- an
-// unbounded allowance would make that an indefinite window rather than a
-// momentary one. The renderer re-registers before each load, which refreshes
-// the expiry, so a live endpoint keeps working while a stale entry lapses.
-const WEB_ENDPOINT_CERTIFICATE_ALLOWLIST_TTL_MS = 5 * 60 * 1000;
-const webEndpointCertificateAllowlist = new Map();
-
-function isWebEndpointCertificateAllowed(url) {
-  try {
-    const parsed = new URL(url);
-    // The allowance exists solely to suppress a TLS certificate error, so a
-    // non-https origin in the map is meaningless at best.
-    if (parsed.protocol !== "https:") return false;
-
-    const expiresAt = webEndpointCertificateAllowlist.get(parsed.origin);
-    if (expiresAt === undefined) return false;
-    if (Date.now() >= expiresAt) {
-      webEndpointCertificateAllowlist.delete(parsed.origin);
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-ipcMain.handle("allow-invalid-certificate-for-origin", (_event, origin) => {
-  try {
-    // Store the PARSED origin, never the caller's string, so a path or a
-    // wildcard cannot widen the allowance.
-    const parsed = new URL(String(origin));
-    if (parsed.protocol !== "https:") {
-      return { success: false };
-    }
-    webEndpointCertificateAllowlist.set(
-      parsed.origin,
-      Date.now() + WEB_ENDPOINT_CERTIFICATE_ALLOWLIST_TTL_MS,
-    );
-    return { success: true };
-  } catch {
-    return { success: false };
-  }
-});
 
 // Mutual TLS for the linked server: Chromium asks which certificate from the
 // OS store to present. Other origins keep Chromium's default (none).
@@ -772,18 +858,6 @@ app.on(
       embeddedViews.handleCertificateError(event, _webContents, url, callback)
     )
       return;
-    if (isWebEndpointCertificateAllowed(url)) {
-      event.preventDefault();
-      logToFile("Allowed invalid certificate for configured web endpoint", {
-        url,
-        error,
-        issuer: certificate?.issuerName,
-        subject: certificate?.subjectName,
-      });
-      callback(true);
-      return;
-    }
-
     if (isInvalidCertificateAllowedForUrl(url)) {
       event.preventDefault();
       logToFile("Allowed invalid certificate for configured server", {
@@ -915,7 +989,10 @@ async function clearElectronJwtCookiesAtStartup() {
 
   for (const targetSession of targetSessions) {
     try {
-      const cookies = await targetSession.cookies.get({ name: "jwt" });
+      const cookies = [
+        ...(await targetSession.cookies.get({ name: "jwt" })),
+        ...(await targetSession.cookies.get({ name: "__Host-jwt" })),
+      ];
       await Promise.all(
         cookies.map((cookie) =>
           targetSession.cookies.remove(
@@ -944,7 +1021,7 @@ function getBackendPaths() {
       backendCwd: backendDir,
     };
   }
-  // fork() does not go through Electron's asar redirector, use the unpacked path.
+  // The backend process does not read from the asar, use the unpacked path.
   // On macOS multi-arch builds (mergeASARs: false), electron-builder names the ASAR
   // app-arm64.asar / app-x64.asar instead of app.asar, so match all variants.
   const unpackedRoot = getUnpackedAppRoot(appRoot);
@@ -1006,11 +1083,7 @@ function reapOrphanedBackendProcess() {
   logToFile(
     `Found orphaned backend process from a previous session (pid ${recordedPid}), terminating it before starting a new one`,
   );
-  try {
-    process.kill(recordedPid, "SIGKILL");
-  } catch {
-    // already gone
-  }
+  killProcessTree(recordedPid);
   try {
     fs.unlinkSync(pidFilePath);
   } catch {
@@ -1052,6 +1125,7 @@ function startBackendServer() {
   backendFailure = null;
   backendStopRequested = false;
   backendStderrTail = "";
+  backendOutputTail = "";
   return new Promise((resolve) => {
     const { entryPath, backendCwd } = getBackendPaths();
 
@@ -1077,30 +1151,64 @@ function startBackendServer() {
     logToFile("  dataDir exists:", fs.existsSync(dataDir));
     logToFile("  backendCwd exists:", fs.existsSync(backendCwd));
 
-    backendProcess = fork(entryPath, [], {
-      cwd:
-        fs.existsSync(backendCwd) && fs.statSync(backendCwd).isDirectory()
-          ? backendCwd
-          : dataDir,
-      env: {
-        ...process.env,
-        DATA_DIR: dataDir,
-        NODE_ENV: "production",
-        ELECTRON_EMBEDDED: "true",
-        PORT: String(backendPort),
-        EMBEDDED_BACKEND_PORT: String(backendPort),
-        ELECTRON_USER_DATA: app.getPath("userData"),
-        VERSION: app.getVersion(),
-      },
-      stdio: ["pipe", "pipe", "pipe", "ipc"],
+    // A utility process runs Node without the runAsNode fuse, so that fuse
+    // stays off and the app binary can never be used as a plain node.
+    backendProcess = wrapUtilityProcess(
+      utilityProcess.fork(entryPath, [], {
+        cwd:
+          fs.existsSync(backendCwd) && fs.statSync(backendCwd).isDirectory()
+            ? backendCwd
+            : dataDir,
+        env: {
+          ...process.env,
+          DATA_DIR: dataDir,
+          NODE_ENV: "production",
+          ELECTRON_EMBEDDED: "true",
+          TERMIX_DESKTOP_LAUNCH_SECRET: LAUNCH_SECRET,
+          PORT: String(backendPort),
+          EMBEDDED_BACKEND_PORT: String(backendPort),
+          ELECTRON_USER_DATA: app.getPath("userData"),
+          VERSION: app.getVersion(),
+          // Plugin processes run on the app's pinned Node, not Electron's.
+          TERMIX_PLUGIN_NODE_MAJOR: String(
+            Number(pluginNodePin.version.split(".")[0]),
+          ),
+        },
+        stdio: "pipe",
+        serviceName: "Termix backend",
+        // A plugin process must not be able to open the backend's inspector.
+        execArgv: ["--disable-sigusr1"],
+      }),
+    );
+
+    pluginSandbox?.stopAll();
+    pluginSandbox = createPluginSandboxHost({
+      MessageChannelMain,
+      backendDir: path.dirname(entryPath),
+      dataRoot: dataDir,
+      mas: process.mas === true,
+      getRuntime: () =>
+        checkRuntime({
+          isPackaged: app.isPackaged,
+          resourcesPath: process.resourcesPath,
+          appRoot,
+          appBundle:
+            process.platform === "darwin" && app.isPackaged
+              ? path.resolve(process.execPath, "..", "..", "..")
+              : null,
+        }),
+      log: logToFile,
     });
 
-    logToFile("Backend process spawned, pid:", backendProcess.pid);
-    try {
-      fs.writeFileSync(getBackendPidFilePath(), String(backendProcess.pid));
-    } catch {
-      // Non-fatal: only means a future crash won't self-heal via reap.
-    }
+    const spawned = backendProcess;
+    spawned.once("spawn", () => {
+      logToFile("Backend process spawned, pid:", spawned.pid);
+      try {
+        fs.writeFileSync(getBackendPidFilePath(), String(spawned.pid));
+      } catch {
+        // Non-fatal: only means a future crash won't self-heal via reap.
+      }
+    });
 
     let resolved = false;
     const readyTimeout = setTimeout(() => {
@@ -1112,6 +1220,9 @@ function startBackendServer() {
     }, 15000);
 
     backendProcess.stdout.on("data", (data) => {
+      backendOutputTail = (backendOutputTail + data.toString()).slice(
+        -BACKEND_STDERR_TAIL_LIMIT,
+      );
       const msg = data.toString().trim();
       logToFile("[backend]", msg);
       if (!resolved && msg.includes("started successfully")) {
@@ -1131,10 +1242,14 @@ function startBackendServer() {
       backendStderrTail = (backendStderrTail + chunk).slice(
         -BACKEND_STDERR_TAIL_LIMIT,
       );
+      backendOutputTail = (backendOutputTail + chunk).slice(
+        -BACKEND_STDERR_TAIL_LIMIT,
+      );
       logToFile("[backend:stderr]", chunk.trim());
     });
 
     backendProcess.on("message", (msg) => {
+      if (pluginSandbox?.handle(msg, spawned)) return;
       if (!resolved && msg?.type === "backend-ready") {
         resolved = true;
         clearTimeout(readyTimeout);
@@ -1146,6 +1261,7 @@ function startBackendServer() {
 
     backendProcess.on("exit", (code, signal) => {
       logToFile(`Backend process exited with code ${code}, signal ${signal}`);
+      pluginSandbox?.stopAll();
       if (!resolved && code !== 0) {
         backendStartFailed = true;
       }
@@ -1156,7 +1272,10 @@ function startBackendServer() {
       // for, so it is the sole guard here -- past it, every exit means the
       // backend is gone and the renderer must stop waiting for it.
       if (!backendStopRequested) {
-        backendFailure = classifyBackendFailure(backendStderrTail);
+        backendFailure = classifyBackendFailure(
+          backendStderrTail,
+          backendOutputTail,
+        );
         logToFile("Backend failure classified as:", backendFailure.reason);
       }
       backendProcess = null;
@@ -1168,8 +1287,12 @@ function startBackendServer() {
       }
     });
 
+    // A utility process reports a fatal V8 error here, not an Error.
     backendProcess.on("error", (err) => {
-      logToFile("Failed to start backend process:", err.message);
+      logToFile(
+        "Failed to start backend process:",
+        err?.message || err?.type || String(err),
+      );
       backendFailure = { reason: "crashed", port: null };
       backendProcess = null;
       if (!resolved) {
@@ -1189,35 +1312,39 @@ function clearBackendPidFile() {
   }
 }
 
+let backendStopping = null;
+
+// Resolves once the backend and everything it started are gone.
 function stopBackendServer() {
-  if (!backendProcess) return;
+  if (backendStopping) return backendStopping;
+  const child = backendProcess;
+  if (!child) return Promise.resolve();
 
-  console.log("Stopping embedded backend server...");
+  logToFile("Stopping embedded backend server...");
   backendStopRequested = true;
-
-  try {
-    backendProcess.send({ type: "shutdown" });
-  } catch {
-    // IPC channel may already be closed
-  }
-
-  const forceKillTimeout = setTimeout(() => {
-    if (backendProcess) {
-      console.log("Force killing backend process...");
-      backendProcess.kill("SIGKILL");
-      backendProcess = null;
-    }
-  }, 5000);
-
-  backendProcess.on("exit", () => {
-    clearTimeout(forceKillTimeout);
-    backendProcess = null;
-    clearBackendPidFile();
-  });
+  backendStopping = stopBackendProcess(child, { log: logToFile }).then(
+    (how) => {
+      logToFile(`Embedded backend stopped (${how})`);
+      if (backendProcess === child) backendProcess = null;
+      clearBackendPidFile();
+      backendStopping = null;
+    },
+  );
+  return backendStopping;
 }
 
 // App Sandbox denies the singleton socket bind, which reads as a held lock and
 // quits the app on every launch. macOS reactivates bundled apps anyway.
+const links = deepLink.createLinkQueue();
+for (const link of deepLink.linksFromArgv(process.argv)) links.push(link);
+// macOS hands a link over this event, also before ready on a cold start.
+app.on("open-url", (event, url) => {
+  event.preventDefault();
+  const link = deepLink.parseLink(url);
+  if (link) links.push({ url: link, source: "os-scheme" });
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
+});
+
 const gotTheLock = process.mas || app.requestSingleInstanceLock();
 if (!gotTheLock) {
   console.log("Another instance is already running, quitting...");
@@ -1225,6 +1352,7 @@ if (!gotTheLock) {
   process.exit(0);
 } else {
   app.on("second-instance", (event, commandLine, workingDirectory) => {
+    for (const link of deepLink.linksFromArgv(commandLine)) links.push(link);
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
@@ -1340,7 +1468,50 @@ function loadLinuxTrayIcon(nativeImage, publicRoot) {
   return null;
 }
 
+const CLIPBOARD_PERMISSIONS = new Set([
+  "clipboard-read",
+  "clipboard-write",
+  "clipboard-sanitized-write",
+]);
+
+/** A web link the user may open in their browser: http(s), no login in it. */
+function isExternalLinkUrl(value) {
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      !url.username &&
+      !url.password
+    );
+  } catch {
+    return false;
+  }
+}
+
+// Any web contents not set up by this file gets no webviews and no windows.
+app.on("web-contents-created", (_event, contents) => {
+  contents.on("will-attach-webview", (event) => event.preventDefault());
+  contents.setWindowOpenHandler(() => ({ action: "deny" }));
+});
+
+/** Makes termix:// links open this app. Installers register it too. */
+function registerLinkScheme() {
+  if (process.mas) return;
+  try {
+    if (process.defaultApp && process.argv.length >= 2) {
+      app.setAsDefaultProtocolClient(deepLink.SCHEME, process.execPath, [
+        path.resolve(process.argv[1]),
+      ]);
+    } else {
+      app.setAsDefaultProtocolClient(deepLink.SCHEME);
+    }
+  } catch (error) {
+    logToFile("Could not register termix:// links:", String(error));
+  }
+}
+
 function createWindow() {
+  if (!canOpenWindow) return;
   const appVersion = app.getVersion();
   const electronVersion = process.versions.electron;
   const platform =
@@ -1391,18 +1562,12 @@ function createWindow() {
     show: true,
   });
 
-  mainWindow.webContents.session.setPermissionRequestHandler(
-    (webContents, permission, callback) => {
-      if (
-        permission === "clipboard-read" ||
-        permission === "clipboard-write" ||
-        permission === "clipboard-sanitized-write"
-      ) {
-        callback(true);
-        return;
-      }
-      callback(false);
-    },
+  const ses = mainWindow.webContents.session;
+  ses.setPermissionRequestHandler((_contents, permission, callback) => {
+    callback(CLIPBOARD_PERMISSIONS.has(permission));
+  });
+  ses.setPermissionCheckHandler((_contents, permission) =>
+    CLIPBOARD_PERMISSIONS.has(permission),
   );
 
   if (process.platform !== "darwin") {
@@ -1412,16 +1577,13 @@ function createWindow() {
   const customUserAgent = `Termix-Desktop/${appVersion} (${platform}; Electron/${electronVersion})`;
   mainWindow.webContents.setUserAgent(customUserAgent);
 
-  mainWindow.webContents.on("before-input-event", (event, input) => {
-    if (process.platform !== "win32" || !isCloseActiveTabInput(input)) return;
-
-    event.preventDefault();
-    mainWindow.webContents.send("close-active-tab");
-  });
-
   mainWindow.webContents.session.webRequest.onBeforeSendHeaders(
     (details, callback) => {
       details.requestHeaders["X-Electron-App"] = "true";
+      // Only the local backend gets the launch secret, never a linked server.
+      if (isLocalBackendUrl(details.url, backendPort)) {
+        details.requestHeaders["X-Termix-Launch"] = LAUNCH_SECRET;
+      }
 
       details.requestHeaders["User-Agent"] = customUserAgent;
 
@@ -1455,8 +1617,7 @@ function createWindow() {
     mainWindow.loadURL("http://localhost:5173");
     mainWindow.webContents.openDevTools();
   } else {
-    const indexPath = path.join(appRoot, "dist", "index.html");
-    mainWindow.loadFile(indexPath).catch((err) => {
+    mainWindow.loadURL(appProtocol.APP_INDEX_URL).catch((err) => {
       console.error("Failed to load file:", err);
     });
   }
@@ -1466,30 +1627,17 @@ function createWindow() {
       const headers = details.responseHeaders;
 
       if (headers) {
-        delete headers["x-frame-options"];
-        delete headers["X-Frame-Options"];
-
-        if (headers["content-security-policy"]) {
-          headers["content-security-policy"] = headers[
-            "content-security-policy"
-          ]
-            .map((value) => value.replace(/frame-ancestors[^;]*/gi, ""))
-            .filter((value) => value.trim().length > 0);
-
-          if (headers["content-security-policy"].length === 0) {
-            delete headers["content-security-policy"];
-          }
-        }
-        if (headers["Content-Security-Policy"]) {
-          headers["Content-Security-Policy"] = headers[
-            "Content-Security-Policy"
-          ]
-            .map((value) => value.replace(/frame-ancestors[^;]*/gi, ""))
-            .filter((value) => value.trim().length > 0);
-
-          if (headers["Content-Security-Policy"].length === 0) {
-            delete headers["Content-Security-Policy"];
-          }
+        if (
+          shouldRelax(details, {
+            dev: isDev,
+            serverOrigins: [
+              `http://127.0.0.1:${backendPort}`,
+              `http://localhost:${backendPort}`,
+              linkedServer.getLinkedServer()?.origin,
+            ].filter(Boolean),
+          })
+        ) {
+          relaxFrameHeaders(headers);
         }
 
         const setCookieHeaderName = getHeaderName(headers, "Set-Cookie");
@@ -1511,7 +1659,7 @@ function createWindow() {
               /;\s*SameSite=Lax/gi,
               "; SameSite=None",
             );
-            if (!modified.includes("SameSite=")) {
+            if (!/;\s*samesite=/i.test(modified)) {
               modified += "; SameSite=None";
             }
             if (
@@ -1563,19 +1711,20 @@ function createWindow() {
   });
 
   mainWindow.on("close", (event) => {
-    if (!isQuitting && tray && !tray.isDestroyed()) {
-      // Stock GNOME has no tray to bring a hidden window back from, and its
-      // dock Quit only closes windows, so closing quits there.
-      if (
-        process.platform === "linux" &&
-        /gnome/i.test(process.env.XDG_CURRENT_DESKTOP || "")
-      ) {
-        isQuitting = true;
-        app.quit();
-        return;
-      }
+    const action = closeAction({
+      isQuitting,
+      hasTray: !!tray && !tray.isDestroyed(),
+      platform: process.platform,
+      env: process.env,
+      closeToTray: desktopSettings.getDesktopSettings().closeToTray,
+    });
+    if (action === "quit") {
+      isQuitting = true;
+      app.quit();
+    } else if (action === "hide") {
       event.preventDefault();
       mainWindow.hide();
+      showTrayNoticeOnce();
     }
   });
 
@@ -1597,30 +1746,27 @@ function createWindow() {
 
   mainWindow.on("closed", () => {
     embeddedViews.destroyAll();
+    links.detach();
     mainWindow = null;
   });
 
+  // Links open in the system browser; the app never opens a window of its
+  // own for them.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-        shell.openExternal(url);
-      }
-    } catch {
-      // invalid URL, ignore
-    }
+    if (isExternalLinkUrl(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
 
-  mainWindow.webContents.on("will-navigate", (event, url) => {
-    const allowedUrl = isDev
-      ? url.startsWith("http://localhost:5173/")
-      : url === pathToFileURL(path.join(appRoot, "dist", "index.html")).href;
-    if (!allowedUrl) event.preventDefault();
-  });
+  for (const name of ["will-navigate", "will-redirect"]) {
+    // Frames inside the page (a linked server's login) move on their own.
+    mainWindow.webContents.on(name, (event, url, _inPlace, isMainFrame) => {
+      if ((event.isMainFrame ?? isMainFrame) === false) return;
+      if (!isOwnPageUrl(url)) event.preventDefault();
+    });
+  }
 }
 
-ipcMain.handle("get-app-version", () => {
+ipc.handle("get-app-version", () => {
   return app.getVersion();
 });
 
@@ -1633,8 +1779,18 @@ function windowFor(event) {
   return null;
 }
 
-ipcMain.handle("get-platform", () => {
+ipc.handle("get-platform", () => {
   return process.platform;
+});
+
+// The renderer asks once it listens, and gets the links that came first.
+ipc.handle("deep-link:take", () => {
+  links.attach((link) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("deep-link", link);
+    }
+  });
+  return links.take();
 });
 
 // Whether the app-drawn title bar shows in the window that asks. Only the
@@ -1644,13 +1800,13 @@ function titleBarVisible(win) {
   return !!win && win === mainWindow && !win.isFullScreen();
 }
 
-ipcMain.handle("get-title-bar-visible", (event) => {
+ipc.handle("get-title-bar-visible", (event) => {
   return titleBarVisible(windowFor(event));
 });
 
 // The renderer sends the colors of the active theme so the window controls
 // the system draws (Windows and Linux) match the app.
-ipcMain.handle("set-title-bar-overlay", (event, colors) => {
+ipc.handle("set-title-bar-overlay", (event, colors) => {
   const win = windowFor(event);
   if (!win || process.platform === "darwin") return;
   const options = {};
@@ -1668,7 +1824,7 @@ ipcMain.handle("set-title-bar-overlay", (event, colors) => {
   }
 });
 
-ipcMain.handle("get-embedded-server-status", () => {
+ipc.handle("get-embedded-server-status", () => {
   return {
     running:
       backendProcess !== null && !backendProcess.killed && !backendStartFailed,
@@ -1681,104 +1837,81 @@ ipcMain.handle("get-embedded-server-status", () => {
 });
 
 // External login through the system browser (RFC 8252)
-ipcMain.handle(
-  "external-browser-login",
-  async (_event, authUrl, callbackPort) => {
-    if (!isExternalLoginUrl(authUrl)) {
-      return { success: false, error: "Invalid authentication URL" };
-    }
-    if (!isCallbackPort(callbackPort)) {
-      return { success: false, error: "Invalid callback port" };
-    }
-    const http = require("http");
+ipc.handle("external-browser-login", async (_event, authUrl, callbackPort) => {
+  if (!isExternalLoginUrl(authUrl)) {
+    return { success: false, error: "Invalid authentication URL" };
+  }
+  if (!isCallbackPort(callbackPort)) {
+    return { success: false, error: "Invalid callback port" };
+  }
+  return waitForExternalLogin({
+    port: callbackPort,
+    openBrowser: () => shell.openExternal(authUrl),
+    log: logToFile,
+  });
+});
 
-    return new Promise((resolve) => {
-      let timeout;
-      let settled = false;
-      const server = http.createServer((req, res) => {
-        const url = new URL(req.url || "/", `http://localhost:${callbackPort}`);
-        if (url.pathname === "/oidc-callback") {
-          const success = url.searchParams.get("success");
-          const error = url.searchParams.get("error");
-          const token = url.searchParams.get("token");
-          const secondFactor = url.searchParams.get("second_factor") === "1";
-
-          res.writeHead(200, { "Content-Type": "text/html" });
-          res.end(
-            `<html><body><h2>${success === "true" || secondFactor ? "Authentication successful!" : "Authentication failed."}</h2><p>You can close this tab and return to Termix.</p><script>window.close()</script></body></html>`,
-          );
-
-          if (secondFactor) {
-            finish({
-              success: false,
-              secondFactor: true,
-              tempToken: url.searchParams.get("temp_token"),
-              factors: url.searchParams.get("second_factors"),
-            });
-          } else if (success === "true") {
-            finish({ success: true, token });
-          } else {
-            finish({
-              success: false,
-              error: error || "Authentication failed",
-            });
-          }
-          return;
-        }
-
-        res.writeHead(404, { "Content-Type": "text/plain" });
-        res.end("Not found");
-      });
-
-      const finish = (result) => {
-        if (settled) return;
-        settled = true;
-        if (timeout) clearTimeout(timeout);
-        try {
-          server.close();
-        } catch {
-          // Server may not have started yet.
-        }
-        resolve(result);
-      };
-
-      const fail = (error) => {
-        finish({
-          success: false,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      };
-
-      server.once("error", fail);
-
-      server.listen(callbackPort, "localhost", async () => {
-        try {
-          await shell.openExternal(authUrl);
-        } catch (error) {
-          fail(error);
-        }
-      });
-
-      // Timeout after 5 minutes
-      timeout = setTimeout(
-        () => {
-          fail(new Error("External login timed out"));
-        },
-        5 * 60 * 1000,
-      );
-    });
-  },
+// Signs in to a login proxy in front of a server and hands back its cookies.
+ipc.handle("proxy-sign-in", (_event, serverUrl, title) =>
+  signInThroughProxy({
+    BrowserWindow,
+    session,
+    parent: mainWindow,
+    serverUrl,
+    title,
+  }),
 );
 
 // Desktop-only settings, such as whether hosts connect from this device or
 // through the linked server by default.
-ipcMain.handle("get-desktop-settings", () => {
-  return desktopSettings.getDesktopSettings();
+ipc.handle("get-desktop-settings", () => {
+  return {
+    ...desktopSettings.getDesktopSettings(),
+    // False when the OS has no protected storage, so nothing can be kept.
+    keepWebLoginsAvailable: keptWebLogins.available(),
+  };
 });
 
-ipcMain.handle("save-desktop-settings", (_event, settings) => {
-  return desktopSettings.saveDesktopSettings(settings);
+ipc.handle("save-desktop-settings", async (_event, settings) => {
+  const picked = desktopSettings.rendererSettings(settings);
+  if (picked.keepWebLogins === true && !keptWebLogins.available()) {
+    return { success: false, error: "No protected storage on this device" };
+  }
+  const wasKeeping =
+    desktopSettings.getDesktopSettings().keepWebLogins === true;
+  const result = desktopSettings.saveDesktopSettings(picked);
+  if (wasKeeping && picked.keepWebLogins === false) {
+    warnKeptLoginsNotCleared(await embeddedViews.forgetKeptLogins(), false);
+  }
+  return result;
 });
+
+// Text for the first close to tray notice, in the user's language. The main
+// process has no translations of its own.
+let trayNoticeText = null;
+
+ipc.on("set-tray-notice-text", (_event, text) => {
+  trayNoticeText = text;
+});
+
+function markTrayNoticeShown() {
+  desktopSettings.saveDesktopSettings({ trayNoticeShown: true });
+}
+
+function showTrayNoticeOnce() {
+  if (desktopSettings.getDesktopSettings().trayNoticeShown) return;
+  try {
+    showTrayNotice({
+      platform: process.platform,
+      tray,
+      Notification,
+      text: trayNoticeText,
+      onShown: markTrayNoticeShown,
+    });
+  } catch (error) {
+    logToFile("Failed to show the tray notice:", error.message);
+  }
+}
 
 let appUpdater = null;
 
@@ -1823,25 +1956,61 @@ function startAppUpdater() {
     beforeInstall: () => {
       isQuitting = true;
     },
+    verifier: createReleaseVerifier({
+      fetchAsset: async (tag, name) => {
+        const { net } = require("electron");
+        const response = await net.fetch(
+          `${autoUpdates.DOWNLOAD_BASE}${encodeURIComponent(tag)}/${encodeURIComponent(name)}`,
+        );
+        if (response.status === 404) return null;
+        if (!response.ok) {
+          throw new Error(`${name} returned ${response.status}`);
+        }
+        return Buffer.from(await response.arrayBuffer());
+      },
+      verifyBundle: sigstoreBundleVerifier({
+        cachePath: path.join(app.getPath("userData"), "sigstore-tuf"),
+        log: logToFile,
+      }),
+      fetchRevocations: async () => {
+        const { net } = require("electron");
+        const response = await net.fetch(REVOCATIONS_URL);
+        if (!response.ok) {
+          throw new Error(`revocation list returned ${response.status}`);
+        }
+        const text = await response.text();
+        if (text.length > 1024 * 1024)
+          throw new Error("revocation list too big");
+        return JSON.parse(text);
+      },
+      fs,
+      log: logToFile,
+    }),
+    removeFile: (file) => {
+      if (typeof file === "string" && file) fs.rmSync(file, { force: true });
+    },
   });
   appUpdater.start();
 }
 
-ipcMain.handle(
-  "desktop-update-get-state",
-  () => appUpdater?.getState() ?? null,
-);
-ipcMain.handle("desktop-update-check", () => appUpdater?.check() ?? null);
-ipcMain.handle("desktop-update-download", () => appUpdater?.download() ?? null);
-ipcMain.handle("desktop-update-install", () => appUpdater?.install() ?? false);
-ipcMain.handle(
+ipc.handle("desktop-update-get-state", () => appUpdater?.getState() ?? null);
+ipc.handle("diagnostics-desktop-log", () => readLogTail(fs, logFile));
+// The failure screen's button. Opens the folder the app log is in.
+ipc.handle("open-log-folder", async () => {
+  const error = await shell.openPath(path.dirname(logFile));
+  return error ? { success: false, error } : { success: true };
+});
+ipc.handle("desktop-update-check", () => appUpdater?.check() ?? null);
+ipc.handle("desktop-update-download", () => appUpdater?.download() ?? null);
+ipc.handle("desktop-update-install", () => appUpdater?.install() ?? false);
+ipc.handle(
   "desktop-update-set-mode",
   (_event, mode) => appUpdater?.setMode(mode) ?? null,
 );
 
 // The server an older version of the app was pointed at, offered again when
 // linking so upgraded installs do not have to look it up.
-ipcMain.handle("get-previous-server-url", () => {
+ipc.handle("get-previous-server-url", () => {
   return { serverUrl: desktopSettings.getPreviousServerUrl() };
 });
 
@@ -1852,7 +2021,7 @@ function readSetting(key) {
   return settings[key] !== undefined ? settings[key] : null;
 }
 
-ipcMain.handle("get-setting", (event, key) => {
+ipc.handle("get-setting", (event, key) => {
   try {
     return readSetting(key);
   } catch (error) {
@@ -1861,10 +2030,7 @@ ipcMain.handle("get-setting", (event, key) => {
   }
 });
 
-ipcMain.handle("set-setting", (event, key, value) => {
-  if (typeof key !== "string") {
-    return { success: false, error: "Invalid setting key" };
-  }
+ipc.handle("set-setting", (_event, key, value) => {
   if (
     key === EXTERNAL_EDITOR_SETTING &&
     value &&
@@ -1895,7 +2061,19 @@ ipcMain.handle("set-setting", (event, key, value) => {
   }
 });
 
-ipcMain.handle("clear-session-cookies", async () => {
+ipc.handle("clear-session-cookies", async () => {
+  // First, so a failure in the cookie work below cannot skip it: logins kept
+  // in embedded views end with the Termix login.
+  try {
+    void embeddedViews
+      .forgetSessions()
+      .then((kept) => warnKeptLoginsNotCleared(kept, true))
+      .catch((error) =>
+        logToFile("[web-logins] clearing failed:", String(error)),
+      );
+  } catch (error) {
+    console.error("Failed to forget embedded view sessions:", error);
+  }
   try {
     clearPersistedElectronAuthCookies();
     const ses = mainWindow?.webContents?.session;
@@ -1910,26 +2088,33 @@ ipcMain.handle("clear-session-cookies", async () => {
   }
 });
 
-ipcMain.handle("clipboard-write-text", (_event, text) => {
-  clipboard.writeText(typeof text === "string" ? text : String(text ?? ""));
+ipc.handle("clipboard-write-text", (_event, text) => {
+  clipboard.writeText(text);
   return true;
 });
 
-ipcMain.handle("clipboard-read-text", () => clipboard.readText());
+ipc.handle("clipboard-read-text", () => clipboard.readText());
 
-ipcMain.handle("show-save-dialog", async (_event, options) => {
-  return dialog.showSaveDialog(mainWindow, options || {});
+// A plugin's big download: the browser saves it straight from the backend.
+ipc.handle("download-url", (_event, url) => {
+  if (!mainWindow || !isPluginDownloadUrl(url, backendPort)) return false;
+  mainWindow.webContents.downloadURL(url);
+  return true;
 });
 
-ipcMain.handle("show-open-dialog", async (_event, options) => {
-  const result = await dialog.showOpenDialog(mainWindow, options || {});
+ipc.handle("show-save-dialog", async (_event, options) => {
+  return dialog.showSaveDialog(mainWindow, options);
+});
+
+ipc.handle("show-open-dialog", async (_event, options) => {
+  const result = await dialog.showOpenDialog(mainWindow, options);
   for (const filePath of result.filePaths) dialogChosenPaths.add(filePath);
   return result;
 });
 
-ipcMain.handle("create-temp-file", async (_event, fileData) => {
+ipc.handle("create-temp-file", async (_event, fileData) => {
   try {
-    const result = createManagedTempFile(
+    const result = tempFileManager.createTempFile(
       fileData?.fileName,
       fileData?.content,
       fileData?.encoding,
@@ -1940,45 +2125,33 @@ ipcMain.handle("create-temp-file", async (_event, fileData) => {
   }
 });
 
-ipcMain.handle("create-temp-folder", async (_event, folderData) => {
+ipc.handle("create-temp-folder", async (_event, folderData) => {
+  let tempDir = null;
   try {
-    const tempId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    const tempDir = fs.mkdtempSync(path.join(getTempRoot(), `${tempId}-`));
-    const folderPath = path.join(
-      tempDir,
-      sanitizeFileName(folderData?.folderName || "files"),
+    const result = tempFileManager.createTempFolder(
+      folderData?.folderName || "files",
+      folderData?.files || [],
     );
-    fs.mkdirSync(folderPath, { recursive: true });
-
-    for (const file of folderData?.files || []) {
-      const relativePath = String(file.relativePath || "")
-        .split(/[\\/]+/)
-        .map(sanitizeFileName)
-        .filter(Boolean)
-        .join(path.sep);
-      if (!relativePath) continue;
-      const targetPath = path.join(folderPath, relativePath);
-      fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-      fs.writeFileSync(
-        targetPath,
-        decodeFileContent(file.content, file.encoding),
-      );
-    }
-
-    tempFiles.set(tempId, { path: folderPath, dir: tempDir });
-    return { success: true, tempId, path: folderPath };
+    return { success: true, ...result };
   } catch (error) {
+    if (tempDir) {
+      try {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      } catch {
+        // ignore cleanup failure
+      }
+    }
     return { success: false, error: error.message };
   }
 });
 
-ipcMain.handle("start-drag-to-desktop", (event, dragData) => {
+ipc.handle("start-drag-to-desktop", (event, dragData) => {
   try {
-    const temp = tempFiles.get(dragData?.tempId);
-    if (!temp) return { success: false, error: "Temporary file not found" };
+    const tempPath = tempFileManager.getTempPath(dragData?.tempId);
+    if (!tempPath) return { success: false, error: "Temporary file not found" };
 
     event.sender.startDrag({
-      file: temp.path,
+      file: tempPath,
       icon: nativeImage.createEmpty(),
     });
     return { success: true };
@@ -1988,10 +2161,10 @@ ipcMain.handle("start-drag-to-desktop", (event, dragData) => {
 });
 
 // Must run synchronously inside the renderer's dragstart, files must exist.
-ipcMain.on("start-drag-files", (event, tempIds) => {
+ipc.on("start-drag-files", (event, tempIds) => {
   try {
     const files = (Array.isArray(tempIds) ? tempIds : [])
-      .map((id) => tempFiles.get(id)?.path)
+      .map((id) => tempFileManager.getTempPath(id))
       .filter((p) => p && fs.existsSync(p));
     if (files.length === 0) return;
     event.sender.startDrag({
@@ -2004,9 +2177,9 @@ ipcMain.on("start-drag-files", (event, tempIds) => {
   }
 });
 
-ipcMain.handle("cleanup-temp-file", (_event, tempId) => {
+ipc.handle("cleanup-temp-file", (_event, tempId) => {
   try {
-    cleanupManagedTempFile(tempId);
+    tempFileManager.cleanupTempFile(tempId);
     return { success: true };
   } catch (error) {
     return { success: false, error: error.message };
@@ -2097,11 +2270,14 @@ function createMenu() {
     ];
     const menu = Menu.buildFromTemplate(template);
     Menu.setApplicationMenu(menu);
+  } else {
+    Menu.setApplicationMenu(Menu.buildFromTemplate(windowsLinuxMenuTemplate()));
   }
 }
 
 app.whenReady().then(async () => {
   logToFile("=== App ready ===");
+  registerLinkScheme();
   logToFile(
     "isDev:",
     isDev,
@@ -2130,15 +2306,54 @@ app.whenReady().then(async () => {
     }
   }
 
+  if (!isDev) {
+    appProtocol.serveApp(
+      session.fromPartition(termixSessionPartition),
+      path.join(appRoot, "dist"),
+    );
+    movingStorage = true;
+    try {
+      await migrateFileStorage({
+        BrowserWindow,
+        partition: termixSessionPartition,
+        markerPath: path.join(app.getPath("userData"), "app-origin.json"),
+        // Where Chromium keeps localStorage of the persist:termix partition.
+        storageDir: path.join(
+          app.getPath("userData"),
+          "Partitions",
+          "termix",
+          "Local Storage",
+          "leveldb",
+        ),
+        appBlankUrl: appProtocol.APP_BLANK_URL,
+        fs,
+        path,
+        log: logToFile,
+      });
+    } catch (error) {
+      logToFile("Could not move saved settings:", error?.message || error);
+    } finally {
+      movingStorage = false;
+    }
+  }
+
   createTray();
+  canOpenWindow = true;
   createWindow();
   startAppUpdater();
   desktopSettings.removeOldSyncFiles();
+  tempFileManager.cleanupExpired();
+  tempFileManager.startCleanupTimer();
   logToFile("=== Startup complete ===");
 });
 
 app.on("window-all-closed", () => {
-  if (!tray || tray.isDestroyed()) {
+  if (movingStorage) return;
+  if (
+    !tray ||
+    tray.isDestroyed() ||
+    desktopSettings.getDesktopSettings().closeToTray === false
+  ) {
     app.quit();
   }
 });
@@ -2156,12 +2371,19 @@ app.on("before-quit", () => {
   isQuitting = true;
 });
 
-app.on("will-quit", () => {
-  console.log("App will quit...");
-  for (const tempId of tempFiles.keys()) {
-    cleanupManagedTempFile(tempId);
-  }
-  stopBackendServer();
+let backendStoppedForQuit = false;
+
+// The app waits for the backend to exit before it goes, or the backend and
+// its plugins keep their ports after the window is gone.
+app.on("will-quit", (event) => {
+  tempFileManager.cleanupAll();
+  if (backendStoppedForQuit || !backendProcess) return;
+  event.preventDefault();
+  if (backendStopping) return;
+  void stopBackendServer().finally(() => {
+    backendStoppedForQuit = true;
+    app.quit();
+  });
 });
 
 process.on("uncaughtException", (error) => {

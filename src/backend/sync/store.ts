@@ -15,8 +15,10 @@ import { SystemCrypto } from "../utils/system-crypto.js";
 import { DatabaseSaveTrigger } from "../utils/database-save-trigger.js";
 import { syncLogger } from "../utils/logger.js";
 import { stripSecrets } from "../hosts/credential-storage.js";
+import { getRecord } from "./records.js";
 import {
   getEntity,
+  rowSyncs,
   type RegisteredSyncEntity,
 } from "../plugins/sync-registry.js";
 import {
@@ -126,25 +128,63 @@ function withoutRefusedSecrets(
   return row;
 }
 
-/** The user's row whose matchOn columns equal the inbound row's. */
-async function findMatchingRow(
+/** The user's rows whose `fields` equal the inbound row's. */
+async function findRowsMatching(
+  entity: RegisteredSyncEntity,
+  userId: string,
+  resolved: SyncRow,
+  fields: readonly string[],
+  limit?: number,
+): Promise<SyncRow[]> {
+  const table = tableOf(entity);
+  const conditions: SQL[] = [eq(ownerColumn(entity), userId)];
+  for (const field of fields) {
+    const value = resolved[field];
+    if (value === null || value === undefined || !table[field]) return [];
+    conditions.push(eq(table[field], value));
+  }
+  const query = db()
+    .select()
+    .from(table)
+    .where(and(...conditions));
+  return (await (limit ? query.limit(limit) : query)) as SyncRow[];
+}
+
+/**
+ * The row a write should take over instead of adding one: a matchOn match,
+ * or a row that never synced and has the same matchUnsynced fields. That
+ * second kind is data a device had before it linked, so the server's copy
+ * of the same thing replaces it rather than landing beside it.
+ */
+async function findAdoptableRow(
   entity: RegisteredSyncEntity,
   userId: string,
   resolved: SyncRow,
 ): Promise<SyncRow | null> {
-  const table = tableOf(entity);
-  const conditions: SQL[] = [eq(ownerColumn(entity), userId)];
-  for (const field of entity.matchOn ?? []) {
-    const value = resolved[field];
-    if (value === null || value === undefined || !table[field]) return null;
-    conditions.push(eq(table[field], value));
+  if (entity.singleton) return null;
+  if (entity.matchOn?.length) {
+    const [row] = await findRowsMatching(
+      entity,
+      userId,
+      resolved,
+      entity.matchOn,
+      1,
+    );
+    if (row) return row;
   }
-  const [row] = (await db()
-    .select()
-    .from(table)
-    .where(and(...conditions))
-    .limit(1)) as SyncRow[];
-  return row ?? null;
+  if (!entity.matchUnsynced?.length) return null;
+  const rows = await findRowsMatching(
+    entity,
+    userId,
+    resolved,
+    entity.matchUnsynced,
+  );
+  for (const row of rows) {
+    if (!(await rowSyncs(entity, row))) continue;
+    if (typeof row.syncId !== "string") return row;
+    if (!(await getRecord(userId, entity.type, row.syncId))) return row;
+  }
+  return null;
 }
 
 /** The local ids of the user's own rows, by sync id. Unknown ones are left out. */
@@ -268,7 +308,7 @@ export async function loadWireRows(
 
   const dataKey = DataCrypto.getUserDataKey(userId);
   for (const stored of await listStoredRows(entity, userId)) {
-    if (entity.shouldSync && entity.shouldSync(stored) === false) continue;
+    if (!(await rowSyncs(entity, stored))) continue;
     if (options.filter && !options.filter(stored)) continue;
     const syncId = await ensureSyncId(entity, stored);
     try {
@@ -306,7 +346,7 @@ export async function loadWireRow(
   }
   const stored = await findStoredRow(entity, userId, syncId);
   if (!stored) return null;
-  if (entity.shouldSync && entity.shouldSync(stored) === false) return null;
+  if (!(await rowSyncs(entity, stored))) return null;
   const plain = decryptFields(
     entity,
     stored,
@@ -368,29 +408,50 @@ export async function writeWireRow(
   let where = locate(entity, userId, syncId);
   let target = current;
   let adopted = false;
-  if (!target && entity.matchOn?.length && !entity.singleton) {
-    target = await findMatchingRow(entity, userId, resolved);
+  if (!target) {
+    target = await findAdoptableRow(entity, userId, resolved);
     if (target) {
       // Same row made on both sides: keep it and take the inbound syncId.
       where = eq(table.id, target.id);
       adopted = true;
     }
   }
-  const encrypted = encryptFields(
-    entity,
-    writable,
-    DataCrypto.getUserDataKey(userId),
-    target ? String(target.id) : `sync-${syncId}`,
-  );
-  if (adopted) encrypted.syncId = syncId;
-  if (columns.has("updatedAt")) encrypted.updatedAt = new Date().toISOString();
-
+  const dataKey = DataCrypto.getUserDataKey(userId);
   if (target) {
+    const encrypted = encryptFields(
+      entity,
+      writable,
+      dataKey,
+      String(target.id),
+    );
+    if (adopted) encrypted.syncId = syncId;
+    if (columns.has("updatedAt")) {
+      encrypted.updatedAt = new Date().toISOString();
+    }
     await db().update(table).set(encrypted).where(where);
   } else {
-    const insert: SyncRow = { ...encrypted, [entity.userColumn]: userId };
+    // Secrets are sealed with the row id, so they go in once it has one.
+    const secrets: SyncRow = {};
+    const insert: SyncRow = { ...writable, [entity.userColumn]: userId };
+    for (const field of entity.encryptedFields) {
+      if (insert[field] === undefined || insert[field] === null) continue;
+      secrets[field] = insert[field];
+      insert[field] = "";
+    }
+    if (columns.has("updatedAt")) insert.updatedAt = new Date().toISOString();
     if (!entity.singleton) insert.syncId = syncId;
     await db().insert(table).values(insert);
+    if (Object.keys(secrets).length) {
+      const created = await findStoredRow(entity, userId, syncId);
+      if (!created) throw new Error("Synced row went missing after insert");
+      const sealed = encryptFields(
+        entity,
+        secrets,
+        dataKey,
+        String(created.id),
+      );
+      await db().update(table).set(sealed).where(eq(table.id, created.id));
+    }
   }
 
   const written = await findStoredRow(entity, userId, syncId);

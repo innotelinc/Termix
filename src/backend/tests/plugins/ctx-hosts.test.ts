@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   granted: new Set<string>(),
   actor: undefined as string | undefined,
+  grant: undefined as
+    { hostIds: number[] | null; autoApprove: boolean } | undefined,
   access: {
     hasAccess: true,
     isOwner: true,
@@ -60,7 +62,10 @@ vi.mock("../../plugins/permissions.js", async () => {
 
 /** The access check behind trackSession and reportLogin is async. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-vi.mock("../../plugins/actor.js", () => ({ getActor: () => h.actor }));
+vi.mock("../../plugins/actor.js", () => ({
+  getActor: () => h.actor,
+  getActorTrail: () => ({ apiKeyGrant: h.grant }),
+}));
 vi.mock("../../utils/permission-manager.js", () => ({
   PermissionManager: {
     getInstance: () => ({
@@ -333,6 +338,23 @@ describe("ctx.hosts", () => {
     });
     const list = await hosts.list();
     expect(list.map((h2) => h2.id)).toEqual([1, 2]);
+  });
+
+  it("hides hosts outside an API key's host list", async () => {
+    h.granted = new Set(["hosts:read"]);
+    h.grant = { hostIds: [2], autoApprove: false };
+    try {
+      const hosts = createPluginHosts({
+        manifest: manifest(["hosts:read"]),
+        audit: vi.fn(async () => {}),
+      });
+      expect(await hosts.get(1)).toBeNull();
+      expect(await hosts.checkAccess(1, "connect")).toMatchObject({
+        hasAccess: false,
+      });
+    } finally {
+      h.grant = undefined;
+    }
   });
 
   it("checkAccess reports the granted level", async () => {
@@ -1012,5 +1034,40 @@ describe("ctx.hosts.folders", () => {
     h.folderEmpty = false;
     expect(await hosts.folders.removeEmpty("Site")).toBe(false);
     expect(h.folderCalls[0]).toEqual(["remove", "user-1", "Site"]);
+  });
+});
+
+describe("ctx.hosts.connectPolicy.disconnect", () => {
+  it("needs hosts:connect-policy", async () => {
+    const hosts = createPluginHosts({
+      manifest: manifest([]),
+      audit: vi.fn(async () => {}),
+    });
+    await expect(hosts.connectPolicy.disconnect!(4)).rejects.toBeInstanceOf(
+      PluginCapabilityError,
+    );
+  });
+
+  it("ends the host's open connections and audits the count", async () => {
+    const { trackConnection, resetOpenConnections } =
+      await import("../../hosts/open-connections.js");
+    resetOpenConnections();
+    const end = vi.fn();
+    trackConnection(4, end);
+    const audit = vi.fn(async () => {});
+    const hosts = createPluginHosts({
+      manifest: manifest(["hosts:connect-policy"]),
+      audit,
+    });
+    expect(
+      await hosts.connectPolicy.disconnect!(4, { reason: "grant ended" }),
+    ).toBe(1);
+    expect(end).toHaveBeenCalled();
+    expect(audit).toHaveBeenCalledWith(
+      "host_connect_policy_disconnect",
+      expect.stringContaining("grant ended"),
+      { success: true },
+    );
+    await expect(hosts.connectPolicy.disconnect!(0)).rejects.toThrow();
   });
 });

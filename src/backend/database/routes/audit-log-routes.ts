@@ -1,15 +1,11 @@
 import type { AuthenticatedRequest } from "../../../types/index.js";
 import type { RequestHandler, Router } from "express";
-import {
-  createCurrentAuditLogRepository,
-  createCurrentUserRepository,
-} from "../repositories/factory.js";
+import { createCurrentAuditLogRepository } from "../repositories/factory.js";
 import { apiLogger } from "../../utils/logger.js";
+import { actorHas, AUDIT_VIEW } from "../../auth/user-admin-access.js";
 
-async function isAdminUser(userId: string | undefined): Promise<boolean> {
-  if (!userId) return false;
-  const user = await createCurrentUserRepository().findById(userId);
-  return !!user?.isAdmin;
+function canReadAudit(userId: string | undefined): Promise<boolean> {
+  return actorHas(userId, AUDIT_VIEW);
 }
 
 export function registerAuditLogRoutes(
@@ -21,7 +17,7 @@ export function registerAuditLogRoutes(
    * /audit-logs:
    *   get:
    *     summary: List audit logs
-   *     description: Returns paginated, filterable audit log entries. Admin only.
+   *     description: Returns paginated, filterable audit log entries. Needs admin.audit.view.
    *     tags:
    *       - Audit
    *     parameters:
@@ -60,15 +56,16 @@ export function registerAuditLogRoutes(
   router.get("/audit-logs", authenticateJWT, async (req, res) => {
     try {
       const authReq = req as AuthenticatedRequest;
-      if (!(await isAdminUser(authReq.userId))) {
+      if (!(await canReadAudit(authReq.userId))) {
         return res.status(403).json({ error: "Not authorized" });
       }
 
-      const page = Math.max(1, parseInt(String(req.query.page || "1"), 10));
-      const limit = Math.min(
-        200,
-        Math.max(1, parseInt(String(req.query.limit || "50"), 10)),
-      );
+      const parsedPage = parseInt(String(req.query.page || "1"), 10);
+      const page = Number.isFinite(parsedPage) ? Math.max(1, parsedPage) : 1;
+      const parsedLimit = parseInt(String(req.query.limit || "50"), 10);
+      const limit = Number.isFinite(parsedLimit)
+        ? Math.min(200, Math.max(1, parsedLimit))
+        : 50;
       const offset = (page - 1) * limit;
 
       const { userId, action, resourceType, success, startDate, endDate } =
@@ -103,7 +100,7 @@ export function registerAuditLogRoutes(
    * /audit-logs/actions:
    *   get:
    *     summary: List distinct audit log action types
-   *     description: Returns all distinct action values in the audit log for filter dropdowns. Admin only.
+   *     description: Returns all distinct action values in the audit log for filter dropdowns. Needs admin.audit.view.
    *     tags:
    *       - Audit
    *     responses:
@@ -117,7 +114,7 @@ export function registerAuditLogRoutes(
   router.get("/audit-logs/actions", authenticateJWT, async (req, res) => {
     try {
       const authReq = req as AuthenticatedRequest;
-      if (!(await isAdminUser(authReq.userId))) {
+      if (!(await canReadAudit(authReq.userId))) {
         return res.status(403).json({ error: "Not authorized" });
       }
 

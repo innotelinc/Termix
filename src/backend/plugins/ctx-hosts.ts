@@ -26,7 +26,8 @@ import { PLUGIN_HOST_INPUT_KEYS } from "@termix-ssh/plugin-sdk/backend";
 import type { PluginManifest } from "@termix-ssh/plugin-sdk/manifest";
 import { assertCapability, capabilityRefused } from "./permissions.js";
 import { hostSessionStatus } from "../hosts/host-session-status.js";
-import { getActor } from "./actor.js";
+import { getActor, getActorTrail } from "./actor.js";
+import { keyGrantAllowsHost } from "../operations/key-scopes.js";
 import { hostStatus, provideHostStatus } from "./host-status-provider.js";
 import { provideActivity, recentActivity } from "./activity-provider.js";
 import { loadProbeTargets } from "./ctx-probe.js";
@@ -41,7 +42,12 @@ import {
   assertManualCreateAllowed,
   provideHostLocks,
 } from "../hosts/locks.js";
-import { provideConnectPolicy } from "../hosts/connect-policy.js";
+import {
+  probeAllowedHostIds,
+  provideConnectPolicy,
+} from "../hosts/connect-policy.js";
+import { endHostConnections } from "../hosts/open-connections.js";
+import { answeredSync } from "./api1-sync.js";
 
 type AuditFn = (
   action: string,
@@ -586,11 +592,18 @@ export function createPluginHosts({ manifest, bag, audit }: Deps): PluginHosts {
       for (const host of sharedRows) {
         if (!byId.has(host.id)) byId.set(host.id, toSummary(host));
       }
-      return [...byId.values()];
+      // A key held to some hosts sees only those.
+      const grant = getActorTrail().apiKeyGrant;
+      return [...byId.values()].filter((host) =>
+        keyGrantAllowsHost(grant, host.id),
+      );
     },
 
     get: async (hostId) => {
       await requireRead();
+      if (!keyGrantAllowsHost(getActorTrail().apiKeyGrant, hostId)) {
+        return null;
+      }
       const userId = actingUser();
       const { PermissionManager } =
         await import("../utils/permission-manager.js");
@@ -619,6 +632,9 @@ export function createPluginHosts({ manifest, bag, audit }: Deps): PluginHosts {
       level: PluginHostShareLevel,
     ): Promise<PluginHostAccess> => {
       await requireRead();
+      if (!keyGrantAllowsHost(getActorTrail().apiKeyGrant, hostId)) {
+        return { hasAccess: false, isOwner: false, isShared: false };
+      }
       const userId = actingUser();
       const { PermissionManager } =
         await import("../utils/permission-manager.js");
@@ -1013,13 +1029,20 @@ export function createPluginHosts({ manifest, bag, audit }: Deps): PluginHosts {
         throw new Error("ctx.hosts.probeTargets needs an acting user");
       }
       const ids = filter?.hostIds?.filter((id) => Number.isInteger(id));
-      return loadProbeTargets(actor, ids);
+      const targets = await loadProbeTargets(actor, ids);
+      const allowed = await probeAllowedHostIds(
+        actor,
+        targets.map((target) => Number(target.id)),
+      );
+      return targets.filter((target) => allowed.has(Number(target.id)));
     },
 
-    sessionActive: (hostId) => {
-      requireReadSync();
-      return hostSessionStatus.hasActiveSession(hostId);
-    },
+    sessionActive: answeredSync<PluginHosts["sessionActive"]>(
+      (hostId: number) => {
+        requireReadSync();
+        return hostSessionStatus.hasActiveSession(hostId);
+      },
+    ),
 
     locks: {
       provide: (provider) => {
@@ -1058,6 +1081,25 @@ export function createPluginHosts({ manifest, bag, audit }: Deps): PluginHosts {
           drop?.();
           remove();
         };
+      },
+      disconnect: async (hostId, options) => {
+        if (!declared.includes("hosts:connect-policy")) {
+          throw capabilityRefused(pluginId, "hosts:connect-policy");
+        }
+        if (!Number.isSafeInteger(hostId) || hostId <= 0) {
+          throw new Error("A host id is required");
+        }
+        const reason =
+          typeof options?.reason === "string"
+            ? options.reason.slice(0, 300)
+            : "";
+        const count = endHostConnections(hostId);
+        void audit(
+          "host_connect_policy_disconnect",
+          `${pluginId} ended ${count} connection${count === 1 ? "" : "s"} to host ${hostId}${reason ? `: ${reason}` : ""}`,
+          { success: true },
+        );
+        return count;
       },
     },
 

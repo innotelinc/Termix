@@ -172,6 +172,24 @@ export { useTabs, useTabsSafe } from "@/shell/TabContext";
 
 // Slots: a plugin can offer places for other plugins to fill.
 export { ActionSlot, ComponentSlot } from "@/shell/ActionSlot";
+export {
+  ForeignSlot,
+  ForeignInteractive,
+  ForeignOccluder,
+  useForeignOccluder,
+  type ForeignSlotProps,
+} from "@/components/foreign/ForeignSlot";
+// Data slots: plain values from plugins, drawn the same everywhere.
+export { DataSlot, HostDataItems } from "@/components/data-view/DataSlot";
+export { DataValues, type DataLayout } from "@/components/data-view/DataValues";
+export {
+  parseDataValue,
+  type DataBar,
+  type DataShape,
+  type DataStat,
+  type DataTone,
+  type DataValue,
+} from "@/components/data-view/data-value";
 // For layouts: where tabs show, and the confirm a tab close asks with.
 export { TabStage } from "@/shell/stage/TabStage";
 export { ShellConfirmCapture } from "@/shell/controller/ShellControllerProvider";
@@ -321,6 +339,7 @@ export {
   PanelFrame,
   PanelSearch,
   PanelShell,
+  PanelToolbar,
   RefreshButton,
   Segmented,
   TOOLBAR_FIT,
@@ -657,6 +676,19 @@ export {
   adminUpdateUserCredential,
   adminUpdateUserHost,
   type ApiKey,
+  getMyApiKeys,
+  createMyApiKey,
+  revokeMyApiKey,
+  revokeAllMyApiKeys,
+  revokeEveryoneSessions,
+  isAdminHoldTicket,
+  getAdminHoldSettings,
+  setAdminHoldMinutes,
+  getAdminHolds,
+  cancelAdminHold,
+  type AdminHoldTicket,
+  type AdminHoldSettings,
+  type AdminHold,
   assignRoleToUser,
   bulkUpdateSSHHosts,
   changePassword,
@@ -699,6 +731,7 @@ export {
   getPermissionsCatalog,
   getRegistrationAllowed,
   getCredentialStorage,
+  getHostKeyPolicy,
   getSecondFactorAfterExternalLogin,
   getSessions,
   getSessionTimeout,
@@ -707,6 +740,31 @@ export {
   getStatusCheckSettings,
   getUserInfo,
   getUserList,
+  disableUser,
+  enableUser,
+  updateMyProfile,
+  adminUpdateUserProfile,
+  getAdminHostBypass,
+  updateAdminHostBypass,
+  getExternalSignupApproval,
+  updateExternalSignupApproval,
+  listUserInvites,
+  createUserInvite,
+  revokeUserInvite,
+  checkUserInvite,
+  acceptUserInvite,
+  inviteLink,
+  getAccessReview,
+  downloadAccessReviewCsv,
+  type UserStatusFilter,
+  type UserProfile,
+  type UserProfileUpdate,
+  type UserInvite,
+  type NewUserInvite,
+  type CreatedUserInvite,
+  type AccessKind,
+  type AccessReviewRow,
+  type AccessReviewFilter,
   getUserRoles,
   type LinkedAccountInfo,
   linkExternalToPasswordAccount,
@@ -746,6 +804,7 @@ export {
   updateRegistrationAllowed,
   updateRole,
   updateCredentialStorage,
+  updateHostKeyPolicy,
   updateSecondFactorAfterExternalLogin,
   updateSessionTimeout,
   updateSSHHost,
@@ -837,6 +896,7 @@ export {
   hostActionsFor,
   hostBadgesFor,
   hostEditorToolbarItemsFor,
+  hostIconsFor,
   hostMenuItemsFor,
   hostStatusIndicatorsFor,
   listHostActions,
@@ -845,9 +905,11 @@ export {
   useHostBadges,
   useHostContextMenuItems,
   useHostEditorToolbarItems,
+  useHostIcons,
   useHostStatusIndicators,
 } from "@/sidebar/host-contributions";
 export { HostDotGroup } from "@/sidebar/HostDotGroup";
+export { HostLeadingIcon } from "@/sidebar/HostLeadingIcon";
 export { useEditorDefaultKeys } from "@/sidebar/host-defaults/catalog";
 export {
   enabledHostProtocols,
@@ -879,6 +941,14 @@ export {
   useHostSections,
 } from "@/shell/host-sections";
 export { HostTabEmbed } from "@/shell/HostTabEmbed";
+export {
+  HostTreeChildren,
+  type HostTreeChild,
+  type HostTreeChildrenGroup,
+  type HostTreeChildrenResult,
+  hostTreeChildrenFor,
+  useHostTreeChildrenProviders,
+} from "@/shell/host-tree-children";
 import { createOperationsApi } from "@/lib/plugin-transport";
 /** Core's /operations routes, with the user's own session. */
 export const operationsApi = createOperationsApi();

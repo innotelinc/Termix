@@ -35,18 +35,83 @@ export function clearSshTransports(): void {
   providers.clear();
 }
 
+/** A provider that takes longer than this to answer claims counts as no. */
+export const CLAIM_TIMEOUT_MS = 2000;
+
+async function claimedBy(
+  provider: PluginSshTransportProvider,
+  host: PluginSshTransportHost,
+): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const answer = await Promise.race([
+      Promise.resolve(provider.claims(host.id, host)),
+      new Promise<false>((resolve) => {
+        timer = setTimeout(() => resolve(false), CLAIM_TIMEOUT_MS);
+      }),
+    ]);
+    // Only a real true claims the host; a stray value never does.
+    return answer === true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Opens a stream to the host if a provider claims it, else null. */
 export async function openProvidedTransport(
   host: PluginSshTransportHost,
 ): Promise<Duplex | null> {
   for (const { provider } of providers.values()) {
-    let claimed = false;
-    try {
-      claimed = provider.claims(host.id, host);
-    } catch {
-      claimed = false;
-    }
-    if (claimed) return provider.open(host);
+    if (await claimedBy(provider, host)) return provider.open(host);
+  }
+  return null;
+}
+
+/** Whether any plugin provides a way to reach hosts. */
+export function hasSshTransports(): boolean {
+  return providers.size > 0;
+}
+
+/**
+ * Checks a host through the provider that claims it: reachable once the host
+ * sends its first bytes (an SSH server greets first). A relay can open its
+ * end before it reaches the host, so an open stream alone proves nothing.
+ * Null when no provider claims the host.
+ */
+export async function probeProvidedTransport(
+  host: PluginSshTransportHost,
+  timeoutMs: number,
+): Promise<boolean | null> {
+  for (const { provider } of providers.values()) {
+    if (!(await claimedBy(provider, host))) continue;
+    return new Promise<boolean>((resolve) => {
+      let stream: Duplex | null = null;
+      let settled = false;
+      const finish = (reachable: boolean) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        stream?.destroy();
+        resolve(reachable);
+      };
+      const timer = setTimeout(() => finish(false), timeoutMs);
+      Promise.resolve(provider.open(host)).then(
+        (opened) => {
+          if (settled) {
+            opened.destroy();
+            return;
+          }
+          stream = opened;
+          opened.once("data", () => finish(true));
+          opened.once("error", () => finish(false));
+          opened.once("close", () => finish(false));
+          opened.once("end", () => finish(false));
+        },
+        () => finish(false),
+      );
+    });
   }
   return null;
 }

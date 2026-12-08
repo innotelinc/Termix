@@ -1,5 +1,345 @@
 # Changelog
 
+## 26.12.0
+
+### Added
+
+- /health/live and /health/ready for container health checks. Ready answers 503 while the server shuts down
+- Charts can use a chosen clock format for time labels
+- Link from Appearance to instructions for installing more layouts and themes
+- Diagnostics report in the desktop app includes the update status and the app's own log
+- Plugins tab: plugins made for an older Termix can be updated right from the notice that lists them
+- Diagnostics report: when a reverse proxy changes the Host header so plugin frames are blocked, it says so and how to fix the proxy, instead of only listing plugins that timed out
+- Plugins can save big files straight from the server, so the save dialog shows at once and the file never has to fit in memory first
+- Termix also warns about a login proxy that answers plugin files with its own sign in page, not only one that redirects or refuses them
+- Desktop app linked to a server: a plugin the server runs can be turned off on this desktop only, from the Plugins tab. Sync leaves it off until you turn it back on
+- Docker image: a termix-health command for compose healthchecks, since the image has no curl or wget
+- API keys limited to actions can be held to the hosts you pick, and can run what approval rules would hold for a person. A rule that refuses an action still refuses it
+- A host can use IPv6 first, or only IPv4 or IPv6, when its name has both kinds of address
+- Plugins can tell when a request or socket came with an API key, so they can keep actions that need a person away from scripts
+- Plugins can set the icon shown left of a host's name, including their own pictures
+- Desktop app: sign in to a login proxy like Authelia in front of a linked server, and its session cookie goes with every request
+- Desktop app: an opt-in setting keeps logins of web pages shown in the app after a restart. Signing out clears them
+
+### Changed
+
+- On a server, a host can only use the SSH agent from SSH_AUTH_SOCK. A custom agent socket path works in the desktop app only
+- Plugins made for an older Termix get their update on the next update check, even with auto update off
+- Desktop app: an update that fails its signature check links to its release page instead of only saying the check failed
+- Signing in to the mobile app through an identity provider needs the newest mobile app
+- After a server restart, a sign in that was waiting for its second factor starts over
+- Docker with every capability dropped: plugins need CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID and KILL in cap_add. The compose file and install docs list them
+
+### Fixed
+
+- A plugin that drops the connection core opened for it, like after a failed host name lookup, no longer crashes
+- Disk cards show the whole mount point when it has a space in it
+- Sessions from Opera show as Opera instead of Chrome
+- A new or switched to SSH Terminal tab takes keyboard focus again, without a click
+- Quick Connect with a saved key credential uses the passphrase you type
+- Plugins are no longer all restarted when the computer wakes from sleep or the desktop app comes back from the background
+- Desktop app: the back button on the diagnostics page works again (the title bar no longer swallows the click)
+- Let regular users register passkeys for their own accounts
+- Plugin views opened in their own window list your hosts and use your theme again
+- Bar rows in toolbars, like CPU, memory and disk under a terminal, keep each percent next to its own bar instead of the next label
+- Finished plugin streams and disconnected HTTP responses could keep memory allocated
+- An active desktop display connection could be stopped as idle
+- A failed background call could leave an unhandled rejection in a plugin process
+- Repeated plugin process failures could turn off the active layout
+- The container memory warning could count shared process memory more than once
+- Cross-host file copies and streamed downloads could fail when a plugin opened an SFTP file
+- Starting on a 2.8 database now names the 2.9.1 Docker image that exists, ghcr.io/lukegus/termix:2.9.1
+- Search boxes and other forms in plugin pages did nothing when you pressed Enter or the submit button
+- Forms in plugin pages, like the SSH password prompt, could still miss a click on their submit button inside some panes
+- Desktop app linked to a server: the setup screen could flash open and closed over and over after an update
+- MariaDB before 12: Termix failed to start with an SQL syntax error in the unique username migration
+- Importing hosts merged hosts with the same address, port and user that sit behind different jump hosts
+- Importing an SSH config kept the quotes around a quoted HostName
+- Desktop app linked to a server: plugin updates from the server are checked more closely before they are installed
+- Desktop app linked to a server: plugins signed with the current Termix keys were switched off after each update and had to be turned on by hand
+- Desktop app: windows a plugin opens always get a session of their own
+- Rate limits now apply however a URL is cased
+- Route rules for sessions started by plugins now apply however a URL is cased
+- Docker with all capabilities dropped: stopping the container skipped the final save, and plugins could not always be stopped. The compose file now adds KILL
+- Plugins that run work as other users now need that permission granted, not only listed
+- Plugin migrations are checked more strictly for database functions
+- SOCKS proxy chain passwords are handled like other saved passwords: left out of host reads and shared exports, and kept when a host is saved
+- Plugin pages can read your hosts, credentials, sessions and keys only when their plugin asks for that access
+- Hosts could pulse as checking when no status checks were running
+- Plugins were restarted after the server was busy for half a minute, and turned off after this happened a few times, even though they were working
+- Plugin pages could not run other plugins' actions they are allowed to run and showed "Not available to plugin views"
+- Plugin pages could not read pictures from the clipboard. They can again, right after a click, like text
+- Dropdowns in plugin pages closed again the moment they opened
+- Downloads from plugin pages did nothing
+- Downloads from plugin pages still did nothing when the page saved the file without adding the link to the page, or let go of the file right after, like the Import-Export host export and Remote Desktop files
+- Toasts raised by plugin pages never showed
+- Plugin pages never loaded when the address had a query, like ?success=true after a login redirect
+- Plugin pages never loaded in Chrome when Termix was opened on a local network address
+- Plugin pages could not show their own pages in an inner frame
+- Plugin tabs could not put keyboard focus back after a tab switch until you clicked them
+- After switching tabs with a shortcut, typing could still go to the terminal in the tab you left, on another server
+- With DevTools open, the console filled with errors about plugin files under plugin-assets/node_modules
+- Desktop app: plugin sockets to the built-in server were blocked, so some sessions hung while connecting
+- Desktop app: plugins could start without knowing they run in the desktop app and hide their desktop-only entries
+- The web app could fail to start behind a proxy or CDN that rewrites the page security policy
+- Host editor: a plugin's host settings tab went missing when the plugin also added a section in another group
+- SSH relays could keep a connection slot or a jump host open when the client left early
+- Cross-host action reads could serve a result cached for different inputs
+- Plugin binary downloads now stop at the size limit instead of reading the whole file first
+- Dragging a pane or tile edge could stay stuck when the mouse was let go outside the window
+- Docker: security key logins did not work, SSL_CERT_PATH and SSL_KEY_PATH were ignored, and the saved .env was run as a script instead of read
+- Desktop app: local terminals no longer inherit Termix's own keys and internal settings from the environment
+- Postgres: an idle connection dropping could crash the server, and connecting to a database that does not answer waited forever
+- Desktop app: updates could fail their signature check when an old copy of the signing trust data was cached
+- Desktop app on Windows: hardware acceleration is on again, so long terminal sessions scroll smoothly. It turns itself off if the graphics process keeps crashing, and can be turned off in the desktop settings
+- Desktop app: when the local server cannot start, the screen shows its last lines and a button to open the log folder, and says when a portable app was unpacked over an old one
+- Desktop app: Sync and plugins failed against a server whose certificate comes from a private CA, since the app drops NODE_EXTRA_CA_CERTS. The backend and plugins now trust the system certificate store like the app window does, so add the CA there
+- Desktop app: linking to a server, plugin downloads and update checks ignored the system proxy
+- Desktop app linked to a server: File Manager and other plugins connected straight to hosts set to connect from the server, and status checks showed hosts only the server can reach as offline
+- Desktop app linked to a server: a plugin starting in the app, like after switching to the full build, no longer resets every host's own settings for that plugin on the server to the plugin's defaults
+- Desktop app: linking and sync never finished when the server is only reachable through a SOCKS proxy, from the system settings or ALL_PROXY
+- Diagnostics report in the desktop app: plugin files were listed as failing to load when they loaded fine
+- A plugin waiting on another plugin, like a layout on a linked desktop, now starts as soon as that plugin is turned on instead of after a restart
+- Desktop app on macOS: clicking the Dock icon while the app was starting left a blank second window, and closing that window hid the real one
+- Desktop app: signing in with OIDC could end on a refused connection to localhost, and reloading that tab or going back was refused too
+- Custom SSH ports showed as 22 on older and imported hosts, and saving could replace them. Startup repairs the hosts it safely can
+
+## 26.11.3
+
+### Added
+
+- Diagnostics report: one file with errors, logs, plugin states and connection checks to attach to a bug report. Names and addresses are hidden by default and secrets are always removed. Open it from a plugin's page, Ctrl+Alt+Shift+D, the login page, a slow loading screen, or any Termix address with ?diagnostics added
+- Admins can watch the server log live in the diagnostics page
+- Admins can let community layouts and themes run outside the sandbox again, behind a warning, in Plugins, Registries
+- Set SERVE_OPENAPI=true to serve this server's own API spec at /version/openapi.json: core and every plugin that is on, at the versions it runs, with the server's address filled in
+- Access plugins can end the connections already open to a host when its access ends, and can keep status checks from contacting it
+- Desktop app: termix:// links open the app. termix://host/<id> connects to a saved host after asking, and a shortcut with --host=<id> opens straight into it
+- Quick Connect can use a saved credential, resolved on the server so its password never reaches the browser
+- Confirm prompts can have a checkbox, like Delete permanently in the file manager
+- Host row badges from plugins can show an icon and their own color
+- Dashboard cards from plugins let the layout's card color show behind them
+- Signing out can also sign you out of your single sign on provider, when its login method asks for it
+- Desktop app: logins of web pages a plugin shows in the app are kept across reloads and reopened tabs until Termix quits or you sign out. Pages on this computer still start signed out
+- Setup has a Pick a layout step that shows every installed layout with a screenshot and a link to its video. Admins can also install layouts from the registry or turn on ones that are off
+- Layouts with a host tree can list what runs inside a host, like containers and guests, under it
+
+### Fixed
+
+- Signing out from the menu ends the session on the server too, not only in the browser
+- Embedded web pages from plugins, like Homepage iFrame widgets, show again in Safari and Firefox when the page is on another host
+- Desktop app: parts of plugins that only show in the desktop app, like a local terminal, show again
+- Plugins that are blocked or stopped after an upgrade show their update again, and Update all no longer greys out when only those are left
+- Update all opens a review for each plugin whose update asks for new permissions, instead of skipping it without a word
+- When a login proxy in front of Termix blocks plugin files, Termix says so and links to the fix, instead of showing "Getting plugins ready" on every load
+- A plugin that can't read its own files says which folder and how to fix it, instead of "did not start"
+- A blocked plugin says "Can't start" with the reason, instead of always "Waiting on another plugin" even when it only needs an update
+- The plugin loading screen no longer says it only shows the first time
+- The loading screen stays up until plugins are ready, so buttons and rail items no longer pop in and host details no longer flash right after it
+- Plugins can write to files they saved before 26.11.2 again, like Session Recording's recordings
+- The first plugin installed from the store on a new install starts without a restart
+- A terminal's tab shows its Share button and Share menu entry again, and Refresh connection, Reconnect all and focus in split screen work on it again
+- Shared session links open again, for people with or without an account
+- A plugin that stops right as Termix sends it a message can no longer crash the whole server
+- Desktop app: plugin updates no longer fail with "inclusion promise could not be verified", thanks to dean for finding the cause
+- Termix starts again when the data folder doesn't allow changing file owners, like some network shares, instead of restarting over and over. Plugins then run as Termix's own user
+- When most plugins go quiet at once because Termix itself was busy, they are no longer all restarted together
+- A plugin's scheduled job no longer fails with "The plugin process is not running" when it fires while the plugin is waking up
+- Desktop app on Windows: the notice that Termix is still running in the tray now shows in the portable app too, and shows again next time if Windows hid it
+- When plugins can't load in the browser, Termix says which ones and why, instead of their parts quietly disappearing
+- A plugin part at the edge of the screen no longer takes the whole width, which hid the tabs and made every other plugin's parts disappear
+- Signing in to the mobile app through the browser works with every login method again, not only a password and code. Newer apps get the session through a one-time code only the app can use
+- Single sign on started from the login page the mobile app opened goes straight back to the app
+- Uploading files to a plugin works again, like drag and drop or the upload button in the file manager
+- Desktop app: the interface size and other settings no longer go back to old account values on launch when the app isn't linked to a server
+- Desktop app: `NODE_EXTRA_CA_CERTS` works again, so servers with a certificate from a private CA can be linked. Plugins now trust those certificates too
+- Exported hosts keep whether SSH is on, so importing them no longer turns SSH on or off by the connection type
+- Desktop app: linking to an account that already has the same hosts, folders and credentials adopts them instead of making a second copy of each, thanks to ZacharyZcR
+- A plugin that cancels work with its own error type still cancels it, thanks to ZacharyZcR
+- Uploads in the file manager finish again instead of hanging, and uploads to other plugins no longer fail as they finish
+- A plugin's host row button keeps working after the plugin sat idle for a moment, like after you close one of its tabs, instead of doing nothing until a reload
+- Desktop app: a linked app with an old Sync plugin from before plugin API 2 updates it on its own, so it can sync again instead of saying sync is off on the server
+- Quick Connect asks to trust a host's key only the first time, not on every connect, and warns if the key changes
+- Desktop app on Windows and Linux: Ctrl+W reaches the terminal again, like for search in nano or deleting a word, and still closes other tabs
+
+## 26.11.2
+
+### Added
+
+- What plugins add to the app is kept on the server too, so a new browser, device or cleared cache opens almost as fast as usual instead of starting every plugin first
+- The first time plugins have to start one by one, one screen says so with how far along it is, instead of a page that keeps changing
+- Plugin pages can let Termix scroll them, so parts from other plugins on the page move with it instead of trailing behind
+- Plugin pages can tell when parts from other plugins on them have drawn, so they can show one loading screen instead of filling in piece by piece
+- Secret references like `bw://web-1/username` also work in a host's or credential's username, and in the username of other protocol logins
+- Desktop app: closing the window can quit Termix instead of keeping it in the tray
+- Desktop app: the first time closing the window keeps Termix in the tray, a notice says it is still running and how to quit
+- Admin setting to trust a host's first key without a prompt when nobody can confirm it. Each such key is audited
+- Every desktop file, tarball and Flatpak bundle on a release carries signed build provenance, and each release has a signed `SHA256SUMS` file with build provenance in `SHA256SUMS.intoto.jsonl`. Check them with the new Verify your download page in the docs
+- Docker images are signed with cosign and carry build provenance and an SBOM attestation
+- Desktop app: Windows builds are code signed, thanks to Ember Swan
+- A CycloneDX SBOM of the server's dependencies ships with each build: `/app/sbom.cdx.json` in the Docker image and `termix_sbom.cdx.json` on the release
+- The server sends the same security headers with or without the bundled nginx: a strict Content-Security-Policy, Referrer-Policy, Permissions-Policy, Cross-Origin-Opener-Policy and HSTS over HTTPS
+- Desktop app: the app page carries a Content-Security-Policy
+- Limits on how often logins, second factor checks, password resets, sign ups, API key creation, exports and imports can be tried, per address and per account. Too many bad API keys from one address are refused for a while
+- Rotate the encryption key from the API (`POST /encryption/rotate-key`) or with `ENCRYPTION_KEY_PREVIOUS`, and the database key with `DATABASE_KEY_PREVIOUS`. Everything moves to the new key at start
+- The example Docker compose drops every capability it doesn't need, sets no-new-privileges and shows a read-only, non-root setup. The image runs on a read-only root filesystem
+- Every plugin made for plugin API 2 runs in its own process. It can only read its own files, opens no network connections or programs unless it was granted that, and reaches Termix only through checked calls. Secrets, the database, SSH connections and saved logins stay in the server
+- The desktop app fences each plugin the same way: it runs on its own copy of Node inside the system's sandbox (an AppContainer on Windows, a Seatbelt profile on macOS, Landlock and seccomp on Linux), so it can't read your files or the database, start programs or open connections it wasn't granted, and it is stopped when it goes over its memory limit.
+- Desktop app: plugin frames keep the frame rules the server sends
+- In the Docker image each plugin also runs as its own Linux user, so it can't read the database, keys or other plugins' data. With `NET_ADMIN`, plugins that may not open connections are also blocked by a firewall rule
+- The screens of every plugin made for plugin API 2 run in sandboxed frames with no access to your login, the rest of the page or other plugins. Each frame reaches only its own plugin, with a short key that ends with your session, and asks Termix for anything else through a fixed list of checks. They keep the same look, theme, shortcuts and language. A frame loads nothing from other sites: pictures come through Termix, and it can only cover the screen, open links, start downloads or revoke your API keys right after you used it
+- A plugin process starts when something needs it and stops after 10 idle minutes (`TERMIX_PLUGIN_IDLE_MINUTES`). Its jobs, event listeners, operations and services stay with Termix and start it again when they are needed. Plugins on the sign-in and connect paths, and plugins with work to watch, keep running. A plugin process that crashes, hangs, uses too much memory (`TERMIX_PLUGIN_MEMORY_MB`) or CPU (`TERMIX_PLUGIN_CPU_LIMIT`) is restarted, and marked failed if it keeps crashing
+- No plugin runs inside the server any more. A plugin made for an older Termix (plugin API 1) stays off until it is updated. The plugins page names each one, says why and links the guide for moving it
+- When a newer Termix is out, the plugins page names every installed plugin that won't run on it, so you can update those first
+- Plugins from the registry are checked against the build provenance their release workflow signed, and the plugin page shows which build made the installed copy
+- A plugin can ask to read the server's environment variables and files, for secrets a config file points at. Termix's own keys and data folder stay out of reach, and an admin has to allow it
+- Plugin signing keys now come from an offline Termix root key. Official and community plugins install only when a key the root vouched for signed them, and each signing key expires
+- Termix checks a root signed revocation list on start and once a day. A revoked plugin, plugin version or signing key is turned off and every admin gets an alert. Servers without internet keep the last list they had
+- Admins get an alert when a plugin update is signed by a different key than the version before
+- Desktop app: an update also has to carry a signature from the Termix release key before it installs
+- Each audit log entry carries a hash of the one before, so a changed or removed entry shows. Termix checks the chain every hour and alerts every admin when it breaks. Plugins can show the chain's state and its newest hash to keep somewhere else
+- Every admin gets an alert for a new admin, role changes, plugin installs, updates, turning a plugin on or giving it access, sign in setting changes, new API keys and a failed plugin revocation check
+- Role changes, plugin access grants and sign in switches are written to the audit log
+- Each user can list their own API keys with when they were last used, and revoke one or all of them. Admins can sign everyone out at once, and revoke every API key with it
+- New API key scope `read`: the key can only read. A new key gets it, and expires after 90 days, unless the creator asks for something else
+- Optional admin wait for servers with two or more admins: a new admin, turning off password login, turning off a sign in plugin or a plugin with dangerous access waits a set time, the other admins get an alert and can cancel it. Off by default. Turning it off or shortening it waits too. `TERMIX_ADMIN_HOLD_MINUTES` sets it from the server
+- `termix-recover` on the server (`docker exec termix termix-recover`) lists admins, removes a locked out admin's second factor and signs people out, without signing in
+- The sign in event plugins get now says which sign in method and device were used
+- The server answers `/.well-known/security.txt` with where to report a security problem in Termix
+- Docker images are reproducible: building the same commit again gives the same image, byte for byte
+- Plugins can give small per host or per tab values, like usage bars, badges and status dots, that Termix draws itself. A dashboard with many hosts no longer needs a plugin frame for each row
+- The plugins page shows how much memory Termix and each plugin process use and what keeps a plugin running, and admins get an alert when the server runs low on memory
+- Plugin screens load faster and use far less memory: a plugin's background code starts only when something needs it and stops again when idle, every plugin view shares one cached copy of the app's scripts, and repeated reads of your permissions and settings are shared
+- A plugin screen in a frame can show other plugins' parts again, like Homepage widgets, Host Metrics manager cards, host page tiles and terminal side panels. Termix draws each part in its own frame over the spot, clipped to the screen, hidden under open menus, and they still scroll, resize, drag in edit modes and take Tab focus
+- Sign in methods and second factors from plugins are drawn by Termix itself, so no plugin code runs on the sign in screen. Passkeys and security keys use the browser prompt Termix runs, and the plugin's server checks every answer
+- Sign in, serial port and web endpoint plugins run their screens in sandboxed frames too. Termix asks the browser for a serial port or a passkey for them, and shows a web endpoint page only at the address the plugin's server picked
+- Theme files can only load images and fonts that ship with the theme
+- Admins can turn an account off and back on. A turned off account is signed out everywhere, can't sign in, its API keys stop working and plugins can't run background work as it
+- New SSO and LDAP accounts can wait for an admin to approve them before they can sign in. Admins get an alert when someone is waiting
+- Invite links: an admin makes a link with roles, an expiry and a number of uses, and it works even when sign up is off. A link that makes an admin waits out the admin cooling-off time
+- Display name and email on every account, set by the user or an admin, and the time of each user's last sign in
+- Plugins can make, change, turn off and delete accounts and keep their roles in step, for user provisioning from an identity provider. An account made this way is linked to its first SSO or LDAP sign in when the verified email matches, and sign in doesn't rename it
+- Access review: one list of every host, folder and credential share, with who has it, at what level, who gave it and when it ends, filtered by user, role or kind and exported as CSV (`GET /rbac/access-review`)
+- Admin setting to stop admins from opening every user's hosts. When it is off, admins see only what is shared with them. Turning it on waits out the admin cooling-off time
+- Ready made Viewer, Operator, Auditor and Helpdesk roles on new and upgraded servers. They are plain roles to edit or delete
+- New permission `admin.audit.view` for reading the audit log
+- Sidebar panels put search, their buttons and an icon add button on one row
+- The tile picker starts with every group folded when it has more than four, so it reads as a list of apps
+- Linux desktop entries list Termix as a terminal emulator, so terminal launchers can find it
+
+### Changed
+
+- The host list works out what each plugin offers for a host once per change instead of on every redraw, which saves a lot of CPU with many plugins
+- Firefox no longer logs a clipboard warning for every plugin view
+- Parts a plugin page shows from other plugins open at the size they had last time instead of growing from nothing
+- Each plugin view downloads its icons as one file instead of dozens
+- Status signals for many hosts load much faster: hosts are checked once per request and signals are read side by side
+- Text boxes, dropdowns and checkboxes are a shade darker than what they sit on, so they stand out on pages and panels alike
+- Server wide status tiles keep their answer for a minute like host tiles, instead of asking the plugin on every refresh
+- Each plugin seals its secrets with its own key, so one plugin can't open what another sealed. Values sealed before move to the new key on the first start
+- An API key made without picking scopes or an expiry is now read only and lasts 90 days. Ask for `full` and no expiry to get the old behavior. Existing keys keep what they had
+- GitHub releases stay drafts until every download is uploaded, and a published release never changes its files
+- Over HTTPS the login cookies use the `__Host-` prefix, so another site on a sibling domain can't set or replace them
+- The Docker health check uses Node instead of wget, which is no longer in the image. ping needs no extra capability
+- Server logs mask API keys, tokens, passwords and private keys, also inside error messages
+- Desktop app: the app page is served from its own `app://termix` address instead of from files on disk. Saved view settings move over on the first start. A server older than 26.11.2 that sets `CORS_ALLOWED_ORIGINS` needs `app://termix` added
+- Desktop app: updates install on Windows, macOS, AppImage and deb only after the release's signed `SHA256SUMS` checks out. Releases without it are offered as a download link
+- Desktop app: the local server runs as an Electron utility process, and the app binary can no longer be started as a plain Node or with Node debug flags
+- Desktop app: only the app itself can sign in to its local server. It sends a secret made fresh at every launch, so other programs and other users on the computer can't
+- The Docker image runs on Node 26
+- A plugin can no longer turn on the server's debugger
+- Plugins signed with the old single key keep loading until 2027-05-01. Termix moves installed plugins over to the new signatures on its own, without downloading them again
+- The `admin.users.view`, `admin.users.manage` and `admin.sessions.manage` permissions now work: a role with them can list and manage normal users and their sessions without being an admin. Only admins can change an admin account or give admin
+- Someone who manages roles without being an admin can only give permissions they hold themselves
+- The admin role always has every permission and its list can't be edited
+- The admin role and the admin flag always match. A role map from SSO that names `admin` makes the user an admin
+- Deleting a user as a non-admin needs a successor other than yourself, so nobody takes over someone's hosts and credentials by accident
+- New accounts start with host rows that show the connect buttons, with edit and share behind the arrow, and a short add host form. Pick Advanced in Interface settings for the old look
+
+### Fixed
+
+- A desktop relaying through the server can reach a shared host even when the share has no login of its own
+- Settings opens faster: the plugin list loads once and is reused instead of being fetched again by every part of the page
+- The companion bar beside a tab scrolls when it has more buttons than fit, instead of covering what is below it
+- Desktop app: a plugin copied from the linked server, like Remote Desktop, no longer fails to start with "Cannot find module 'ws'"
+- Submenus inside a menu open again instead of being cut off by the menu around them
+- Right after the server starts, a host no longer says it needs a plugin that is installed and still starting. Its login waits for that plugin instead
+- Windows: saving the database tries again when the file is briefly locked, so a quick restart no longer leaves every plugin off
+- Opening a host tool no longer logs an error when no plugin keeps recent activity
+- Postgres and MySQL: the list of who a credential is shared with loads again
+- Linux desktop app: the window follows the system display scale again, so it is no longer tiny on HiDPI screens. Set `TERMIX_FORCE_DEVICE_SCALE_FACTOR` to pick a scale by hand
+- After an update the browser no longer keeps an old copy of the plugin SDK, which broke layouts with a missing export error until site data was cleared
+- Outbound requests never reach a cloud metadata address, even for a host allowed as private
+- Updating a plugin never moves it back to an older version unless you pick that version
+- Saved passwords and keys of hosts and credentials only open for the host or credential they belong to. Existing ones move over at the first start, with a backup of the old values in the data folder
+- Outbound checks also refuse private IPv4 addresses written in IPv4-compatible or NAT64 IPv6 form
+- Starting the server no longer hangs when downloading a missing plugin from the registry stalls
+- Tile grids (dashboards, Homepage, host pages) go back to columns when the window gets wide again, and show their tiles when a page opens on a narrow screen
+- A very long path prefix header no longer slows down the request it came with
+- Desktop sync: when the same change was sent twice in one sync, the change was saved but the desktop was told it conflicted. The repeat is now answered as a duplicate
+- SOCKS4 and SOCKS5 proxy chains set up in the host editor now connect. The proxy type was passed on in a form the proxy client refused
+- Hosts shared with you without a login now sync to the desktop and mobile apps, and connecting asks you to add a login instead of saying the host is not on the sync server
+- Desktop app: when both the owner and someone a host is shared with are signed in, the shared copy now syncs too
+- API key requests are much faster: the slow key check no longer runs on every request
+- Desktop app: quitting waits for the local server to stop, so it no longer keeps its ports after the app closes
+- Desktop app: the local server and everything it started stop when the app closes or crashes
+- A plugin that hangs while stopping no longer keeps the server from shutting down
+- Stopping the server with Ctrl+C or docker stop waits for plugins to stop before it closes the database
+- Desktop app: the page can only change the desktop settings meant for it
+- Database exports always write inside their own temp folder, whatever the username
+- New usernames can't contain slashes or control characters
+- Proxy tests connect to the exact address they checked
+- A host whose key was never checked is no longer trusted when a plugin, schedule or the API connects with nobody to ask. Open a terminal to the host once, or turn on the new admin setting
+- A jump host's first key is asked about like any other host's
+- A credential shared for use only stays hidden. Quick Connect, copying a host's password, host export and desktop sync no longer hand out its secret
+- Hosts shared at connect or view level reach linked desktops without their login and connect through the server there
+- Quick Connect can log in with a saved credential, the server reads it when connecting
+- Copying a host's password or key and reading host status need the View hosts permission, like every other host read
+- Signing out, revoking a session, changing a password, an expired session or an idle timeout now also closes that login's open terminals and other live connections within seconds
+- API key connections end when the key is deleted or expires
+- Live connections follow the same sign in rules as the rest of Termix, including the second factor setup step
+- Desktop app: the local server answers only requests sent to its loopback address, and only the app itself can sign in to it
+- Desktop app: only the app page in the main window can call the desktop app, and every call's input is checked
+- Desktop app: pages opened from an embedded web view keep the same limits as the view
+- Desktop app: settings from the local server for the linked server are checked before use
+- A database save that fails is now reported to the action that asked for it, and a failed save never leaves a cut database file
+- Updated dependencies with known security fixes, including undici, multer and Electron
+- Desktop app: a server's login page only hands its session to the desktop app itself, never to another page shown inside it
+- Restoring a database backup only reads and writes files inside the data folder
+- Encrypted values with a cut short check tag are refused
+- The Docker image bundles opkssh 0.19.2 and no longer ships npm, which the server never uses
+- A failed sign in gives the same answer and takes the same time whether or not the username exists
+- A password reset request gives the same answer whether or not the username exists
+- The code step of a sign in with a second factor can only be finished once
+- Pages on other subdomains or ports of the same host can no longer act as the signed in user or read their data. Add origins that need this to CORS_ALLOWED_ORIGINS
+- Server answers no longer name the web framework the server runs on
+- A broken file upload is answered as a bad request instead of a server error
+- Plugin pages can only be shown inside Termix itself, not framed by other sites
+- The API docs list the path parameters and answers of every route
+- Plugins that run commands with sudo send the sudo password on stdin, so it never shows up in the host's process list
+- A login that still has to set up a second factor can only open the setup screen, not manage plugins
+- Rotating the JWT secret from the API now really replaces it and signs everyone out
+- Error answers from the server no longer include internal error text
+- Bad JSON and too large uploads get a 400 or 413 answer instead of a server error
+- SSH key uploads on a host are limited to 1 MB
+- Download names with unusual characters in a user export are kept safe
+- A settings import no longer brings in password reset codes or the audit forwarding token
+- Plugin tools on a shared host you have no login for now say a login is missing, not that the host was not found
+- Plugins that are still starting after a server restart now show up once they are running, instead of staying missing until you reload the page
+- Moving a deleted user's hosts to someone else also moves the folder shares they made
+- Folder and credential shares that ran out are removed, like host shares
+- A failed user delete no longer puts the database error in the reply
+- Desktop app linked to a server: a change the server only partly saved comes back to the desktop instead of both sides looking synced
+- Sync no longer fails on every pass on servers upgraded from before 2.8 straight to 2.9 or later
+- Desktop app with connections starting on the server: hosts given by name connect again instead of failing with Bad packet length
+- Host scripts run on hosts whose login shell is fish or csh
+- Hovering a theme in Appearance or setup no longer flashes the page white while its colors load
+- Linux desktop app: Ctrl+W closes the active tab instead of the window
+- Desktop app and Chrome on macOS: a button's tooltip shows wherever the pointer rests on it, not only beside its icon
+
+### Removed
+
+- Desktop app: the 32-bit Windows (ia32) and 32-bit ARM Linux (armv7l) builds, since Electron no longer makes them
+
 ## 26.11.1
 
 ### Added

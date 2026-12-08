@@ -10,6 +10,7 @@ import {
 } from "../protocol-auth/protocol-auth.js";
 import { findHostProtocol } from "../protocol-auth/registry.js";
 import { resolveHostCredentials } from "../resolve-host-credentials.js";
+import { canRevealCredential } from "../usable-credential.js";
 
 /**
  * A share export leaves out every secret and credential link, the same as
@@ -52,15 +53,21 @@ async function exportRow(
   shareMode: boolean,
   pluginSettings: Awaited<ReturnType<typeof loadHostPluginSettings>>,
 ): Promise<{ data: Row; isRemoteDesktop: boolean; resolved: Row }> {
-  const resolvedHost = shareMode
-    ? host
-    : (await resolveHostCredentials(host, userId)) || host;
+  // A credential shared at use level is exported by reference only.
+  const revealable =
+    !host.credentialId ||
+    (await canRevealCredential(Number(host.credentialId), userId));
+  const resolvedHost =
+    shareMode || !revealable
+      ? host
+      : (await resolveHostCredentials(host, userId)) || host;
   const connectionType = (resolvedHost.connectionType as string) || "ssh";
   const isRemoteDesktop = connectionType !== "ssh";
 
   const base = {
     exportId: resolvedHost.id,
     connectionType,
+    enableSsh: resolvedHost.enableSsh,
     name: resolvedHost.name,
     ip: resolvedHost.ip,
     port: resolvedHost.port,
@@ -112,7 +119,20 @@ async function exportRow(
     socks5Username: resolvedHost.socks5Username || null,
     socks5Password: shareMode ? null : resolvedHost.socks5Password || null,
     socks5ProxyChain: resolvedHost.socks5ProxyChain
-      ? JSON.parse(resolvedHost.socks5ProxyChain as string)
+      ? (() => {
+          const parsed = JSON.parse(resolvedHost.socks5ProxyChain as string);
+          if (!shareMode || !Array.isArray(parsed)) return parsed;
+          return parsed.map((node: unknown) => {
+            if (node && typeof node === "object" && !Array.isArray(node)) {
+              const { password: _pw, ...rest } = node as Record<
+                string,
+                unknown
+              >;
+              return rest;
+            }
+            return node;
+          });
+        })()
       : null,
     portKnockSequence: resolvedHost.portKnockSequence
       ? JSON.parse(resolvedHost.portKnockSequence as string)

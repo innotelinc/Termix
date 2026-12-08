@@ -1,8 +1,10 @@
 /**
- * Reachability for status providers: ctx.network.tcpProbe, ctx.ssh.probe and
- * ctx.hosts.probeTargets. Nothing here ever logs in to the probed host.
+ * Reachability for status providers: ctx.network.tcpProbe, ctx.network.lookup,
+ * ctx.ssh.probe and ctx.hosts.probeTargets. Nothing here ever logs in to the
+ * probed host.
  */
 
+import { lookup as dnsLookup } from "node:dns/promises";
 import type {
   PluginHostProbeTarget,
   PluginNetwork,
@@ -12,6 +14,7 @@ import { assertCapability } from "./permissions.js";
 import { getActor } from "./actor.js";
 import { tcpPing } from "./probe/tcp-ping.js";
 import { sharedJumpProbes } from "./probe/jump-probe-pool.js";
+import { hasSshTransports } from "../hosts/connect/transport-providers.js";
 import type { HostStatusTargetRow } from "../database/repositories/host-resolution-repository.js";
 
 type AuditFn = (
@@ -23,6 +26,7 @@ type AuditFn = (
 const MIN_TIMEOUT_MS = 500;
 const MAX_TIMEOUT_MS = 15_000;
 const DEFAULT_TIMEOUT_MS = 5000;
+const LOOKUP_TIMEOUT_MS = 5000;
 
 function clampTimeout(value?: number): number {
   const n = Number(value);
@@ -59,7 +63,20 @@ function toTarget(row: HostStatusTargetRow): PluginHostProbeTarget {
     jumpHosts: parseJumpHosts(row.jumpHosts),
     statusCheckEnabled: row.statusCheckEnabled !== false,
     statusCheckInterval: row.statusCheckInterval ?? null,
+    ...(mayRelay(row) ? { relayed: true } : {}),
   };
+}
+
+/**
+ * A synced host a plugin's transport (the relay through a linked server) may
+ * carry. Such hosts are checked with ctx.ssh.probe, which asks the transport,
+ * instead of a ping from here.
+ */
+function mayRelay(row: HostStatusTargetRow): boolean {
+  if (!row.syncId || row.localOnly || row.connectionOrigin === "local") {
+    return false;
+  }
+  return hasSshTransports();
 }
 
 export function createPluginNetwork(deps: {
@@ -68,6 +85,7 @@ export function createPluginNetwork(deps: {
 }): PluginNetwork {
   const { manifest, audit } = deps;
   let audited = false;
+  let lookupAudited = false;
   return {
     tcpProbe: async (host, port, options) => {
       await assertCapability(
@@ -88,6 +106,41 @@ export function createPluginNetwork(deps: {
         });
       }
       return tcpPing(host.trim(), port, clampTimeout(options?.timeoutMs));
+    },
+    lookup: async (host, options) => {
+      await assertCapability(
+        manifest.id,
+        "network:probe",
+        manifest.capabilities,
+        "network_lookup",
+      );
+      const name = typeof host === "string" ? host.trim() : "";
+      if (!name || name.length > 253 || /[\s/]/.test(name)) {
+        throw new Error("A host name is required");
+      }
+      const family =
+        options?.family === 4 || options?.family === 6 ? options.family : 0;
+      if (!lookupAudited) {
+        lookupAudited = true;
+        await audit("network_lookup", "looked up host names", {
+          success: true,
+        });
+      }
+      let timer: NodeJS.Timeout | undefined;
+      const timeout = new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), LOOKUP_TIMEOUT_MS);
+      });
+      try {
+        return await Promise.race([
+          dnsLookup(name, { family }).then(
+            (found) => found.address,
+            () => null,
+          ),
+          timeout,
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
     },
   };
 }
@@ -160,6 +213,27 @@ export async function probeHost(
   const port = options?.port ?? target.port;
   if (!validPort(port)) throw new Error("A port from 1 to 65535 is required");
   const timeout = clampTimeout(options?.timeoutMs);
+  // A relay through a linked server only carries the SSH port.
+  if (port === target.port && row.syncId) {
+    const { probeProvidedTransport } =
+      await import("../hosts/connect/transport-providers.js");
+    const relayed = await probeProvidedTransport(
+      {
+        id: row.id,
+        ip: row.ip,
+        port: row.port,
+        userId: row.userId,
+        syncId: row.syncId,
+        connectionOrigin:
+          row.connectionOrigin === "local" || row.connectionOrigin === "remote"
+            ? row.connectionOrigin
+            : null,
+        localOnly: Boolean(row.localOnly),
+      },
+      timeout,
+    );
+    if (relayed !== null) return relayed;
+  }
   return target.jumpHosts.length > 0
     ? sharedJumpProbes.ping(
         target.jumpHosts,

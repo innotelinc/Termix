@@ -171,14 +171,24 @@ function CompanionLayout({
     [key],
   );
 
+  const dragCleanupRef = useRef<((commit?: boolean) => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.(false);
+    };
+  }, []);
+
   const startResize = (event: React.MouseEvent) => {
     event.preventDefault();
     const root = rootRef.current;
     if (!root) return;
+    dragCleanupRef.current?.(false);
     const rect = root.getBoundingClientRect();
     const total = side === "bottom" ? rect.height : rect.width;
     const max = Math.max(MIN_SIZE, total - MIN_SIZE);
     setDragging(true);
+    let active = true;
     const move = (e: MouseEvent) => {
       const raw =
         side === "right"
@@ -190,13 +200,22 @@ function CompanionLayout({
         size: Math.round(Math.min(max, Math.max(MIN_SIZE, raw))),
       });
     };
-    const up = () => {
-      setDragging(false);
+    const cleanup = (commit = true) => {
+      if (!active) return;
+      active = false;
       window.removeEventListener("mousemove", move);
-      window.removeEventListener("mouseup", up);
+      window.removeEventListener("mouseup", onEnd);
+      window.removeEventListener("blur", onEnd);
+      if (dragCleanupRef.current === cleanup) {
+        dragCleanupRef.current = null;
+      }
+      if (commit) setDragging(false);
     };
+    const onEnd = () => cleanup(true);
+    dragCleanupRef.current = cleanup;
     window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", up);
+    window.addEventListener("mouseup", onEnd);
+    window.addEventListener("blur", onEnd);
   };
 
   const getHandle = useCallback(
@@ -325,7 +344,7 @@ function CompanionLayout({
         })}
       </div>
       {showEdge.length > 0 && !isMobile && (
-        <div className="flex flex-col flex-shrink-0 w-6 items-center gap-1 pt-1 border-l border-border bg-background">
+        <div className="flex min-h-0 flex-col flex-shrink-0 w-6 items-center gap-1 overflow-y-auto overflow-x-hidden scrollbar-none py-1 border-l border-border bg-background">
           {showEdge.map((def) => {
             const Icon = def.icon ?? PanelRight;
             const open = active?.id === def.id;
@@ -342,7 +361,7 @@ function CompanionLayout({
                   })
                 }
                 className={cn(
-                  "p-1 text-muted-foreground hover:text-foreground",
+                  "shrink-0 p-1 text-muted-foreground hover:text-foreground",
                   open && "text-foreground bg-accent",
                 )}
               >

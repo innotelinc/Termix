@@ -217,7 +217,22 @@
     "pluginsLoadFailed": "Popis dodataka se nije mogao učitati. Dodatke možete odabrati kasnije s kartice Dodaci.",
     "securityTitle": "Zaštitite svoj račun",
     "securityIntro": "Dodajte ključ za prijavu ili aplikaciju za provjeru autentičnosti svom računu. To možete učiniti i kasnije u Postavkama, pod Sigurnošću.",
-    "pluginsDocsLink": "Pročitajte o svakom od njih"
+    "pluginsDocsLink": "Pročitajte o svakom od njih",
+    "layoutTitle": "Odaberi raspored",
+    "layoutIntro": "Raspored određuje kako je cijela aplikacija postavljena: izbornici, bočna traka i kartice. Klikni na jedan da ga koristiš. Promjena se događa odmah.",
+    "layoutInstalled": "Instalirano",
+    "layoutMore": "Više rasporeda",
+    "layoutNoMore": "Trenutno nema drugih dostupnih rasporeda.",
+    "layoutDefault": "Zadano",
+    "layoutInstall": "Instaliraj",
+    "layoutTurnOn": "Uključi",
+    "layoutVideo": "Gledaj video",
+    "layoutChangeLater": "Raspored možeš promijeniti bilo kada u Postavkama, pod Izgledom. Zatraži od administratora da instalira više rasporeda ako želiš.",
+    "layoutChangeLaterAdmin": "Raspored možeš promijeniti bilo kada u Postavkama, pod Izgledom. Više rasporeda može se instalirati kasnije s kartice Dodataka."
+  },
+  "desktopTray": {
+    "noticeTitle": "Termix i dalje radi",
+    "noticeBody": "Zatvaranje prozora ostavlja Termix pokrenutim u traci sustava. Da ga zatvorite, otvorite izbornik ikone u traci sustava i odaberite Quit. Ovo možete isključiti u postavkama."
   },
   "desktopUpdates": {
     "modeAutomatic": "Automatski",
@@ -844,7 +859,12 @@
     "editorUpdate": "Ažuriraj host",
     "editorAdd": "Dodaj host",
     "speedSearch": "Pretraži hostove. Strelice za odabir, Enter za povezivanje, Esc za zatvaranje",
-    "speedSearchList": "Popis hostova. Upišite ili pritisnite / za pretraživanje."
+    "speedSearchList": "Popis hostova. Upišite ili pritisnite / za pretraživanje.",
+    "openFromLink": {
+      "title": "Otvoriti {{name}}?",
+      "description": "Poveza je zatražila da se Termix poveže s ovim hostom.",
+      "confirm": "Poveži"
+    }
   },
   "splitScreen": {
     "title": "Podijeljeni zaslon",
@@ -924,6 +944,16 @@
     "empty": "Nema kartica. Koristite Dodaj u nastavku za postavljanje kartica."
   },
   "auth": {
+    "inviteIntro": "Pozvani ste na ovaj poslužitelj. Odaberite korisničko ime i lozinku za izradu računa.",
+    "inviteInvalid": "Ova poveznica za poziv je istekla ili je već korištena. Zatražite novu od administratora.",
+    "accountDisabled": "Ovaj račun je onemogućen. Zatražite od administratora da ga ponovo omogući.",
+    "accountPending": "Vaš račun čeka odobrenje administratora.",
+    "stepUp": {
+      "title": "Potvrdite svoj identitet",
+      "description": "Dokažite svoj drugi faktor za nastavak.",
+      "noFactor": "Nemate postavljen drugi faktor. Dodajte ga u postavkama, a zatim pokušajte ponovo.",
+      "failed": "To nije uspjelo. Pokušajte ponovo."
+    },
     "tagline": "Upravljanje poslužiteljem s pluginima, samostalno hostano.",
     "loginTitle": "Dobrodošli natrag",
     "registerTitle": "Izradi račun",
@@ -950,6 +980,14 @@
     "loginWithExternal": "Prijava putem vanjskog pružatelja usluga",
     "loginWithExternalDesc": "Prijavite se pomoću konfiguriranog vanjskog pružatelja identiteta",
     "loginWithProvider": "Prijava putem {{name}}",
+    "pluginLogin": {
+      "signIn": "Prijava",
+      "verify": "Potvrdi",
+      "code": "Kod",
+      "useKey": "Koristi sigurnosni ključ",
+      "keyPrompt": "Koristite svoj sigurnosni ključ ili prolazni ključ za nastavak.",
+      "keyFailed": "Korak s sigurnosnim ključem nije uspio. Pokušajte ponovo."
+    },
     "resetPasswordButton": "Resetiraj lozinku",
     "sendResetCode": "Pošalji kod za resetiranje",
     "resetCodeDesc": "Unesite svoje korisničko ime kako biste primili kod za resetiranje lozinke. Kod će biti zabilježen u zapisima Docker kontejnera.",
@@ -1019,7 +1057,10 @@
     "embeddedServerPortInUse": "Port {{port}} već koristi drugi program. To je obično Termix Docker kontejner ili preostali Termix proces iz prethodne sesije. Zatvorite ga, a zatim ponovno pokrenite Termix.",
     "embeddedServerPortInUseUnknownPort": "Jedan od portova koji Termixu trebaju već koristi drugi program. Zatvorite program koji ga koristi, a zatim ponovno pokrenite Termix.",
     "embeddedServerOldDatabase": "Vaši lokalni podaci potječu iz Termixa 2.8 ili starije verzije i moraju prvo proći kroz verziju 2.9. Instalirajte Termix 2.9.1, otvorite ga jednom kako bi mogao premjestiti vaše podatke, a zatim ponovno ažurirajte na ovu verziju.",
-    "embeddedServerCrashed": "Lokalni poslužitelj je neočekivano prestao raditi. Ponovno pokrenite Termix i provjerite dnevnik radne površine ako se to ponavlja.",
+    "embeddedServerCrashed": "Lokalni poslužitelj je neočekivano prestao raditi. Ponovno pokrenite Termix. Ako se problem ponavlja, donje retke i mapu s dnevnim zapisima (logovima) možete koristiti za utvrđivanje uzroka.",
+    "embeddedServerNativeModule": "Dio Termixa ne odgovara ovoj verziji aplikacije. To se događa kada se nova prijenosna aplikacija raspakira preko stare. Ponovno instalirajte Termix ili raspakirajte prijenosnu aplikaciju u praznu mapu.",
+    "embeddedServerLastLines": "Zadnji retci s lokalnog poslužitelja",
+    "embeddedServerOpenLogFolder": "Otvori mapu dnevnih zapisa",
     "resetCodeSent": "Kod za resetiranje poslan u Docker dnevnike",
     "codeVerified": "Kod uspješno potvrđen",
     "passwordResetSuccess": "Lozinka uspješno resetirana",
@@ -1109,6 +1150,7 @@
   },
   "looks": {
     "layoutHint": "Kako je cijela aplikacija raspoređena. Teme i rasporedi dolaze iz dodataka.",
+    "installHelp": "Kako instalirati rasporede i teme",
     "defaultsLabel": "Zadano za sve",
     "defaultsHint": "Što ljudi vide dok ne odaberu vlastiti raspored ili temu.",
     "followDefault": "Koristi zadano",
@@ -1218,6 +1260,10 @@
         "title": "Pristup internetu",
         "consequence": "Može slati zahtjeve vanjskim uslugama."
       },
+      "network:sockets": {
+        "title": "Otvori vlastite mrežne veze",
+        "consequence": "Može slušati na portovima i izravno se povezivati na bilo koju adresu, bez da Termix provjerava svaku vezu."
+      },
       "network:serve": {
         "title": "Prihvaćanje veza",
         "consequence": "Otvara port na Termix poslužitelju."
@@ -1260,7 +1306,7 @@
       },
       "network:probe": {
         "title": "Provjeri odgovaraju li portovi",
-        "consequence": "Može otvoriti običnu vezu na bilo koju adresu s poslužitelja, kako bi provjerio je li dostupna."
+        "consequence": "Može otvoriti običnu vezu na bilo koju adresu s poslužitelja kako bi provjerio je li dostupna i pretraživao nazive domena."
       },
       "hosts:status-provide": {
         "title": "Pruži status hosta",
@@ -1314,6 +1360,10 @@
         "title": "Sprema vlastite tajne",
         "consequence": "Šifrirano od strane Termixa. Dodatak nikada ne posjeduje ključ."
       },
+      "config:secrets": {
+        "title": "Čitaj tajne koje poslužitelj čuva",
+        "consequence": "Okolišne varijable i datoteke na poslužitelju, osim vlastitih ključeva Termixa."
+      },
       "settings:read-core": {
         "title": "Čita postavke Termixa",
         "consequence": "Postavke poslužitelja, a ne vaši hostovi ili vjerodajnice."
@@ -1334,6 +1384,10 @@
         "title": "Dodaj teme boja",
         "consequence": "Samo boje i stilovi. Za temu se ne pokreće nijedan kod."
       }
+    },
+    "webView": {
+      "unavailable": "Ova stranica više nije dostupna. Otvorite je ponovo iz dodatka.",
+      "isolationUnavailable": "Ovaj preglednik ne može sigurno otvoriti stranicu ovdje. Koristite najnoviju verziju Chromea ili Edgea ili desktop aplikaciju."
     },
     "runtime": {
       "needsPlugin": "{{name}} nije dostupan",
@@ -1358,7 +1412,7 @@
         "running": "Pokrenuto",
         "disabled": "Onemogućeno",
         "failed": "Neočekivano zaustavljeno",
-        "blocked": "Čeka drugi dodatak",
+        "blocked": "Nije moguće pokrenuti",
         "server": "Radi na vašem poslužitelju",
         "safeMode": "Isključeno u sigurnom načinu rada"
       },
@@ -1380,7 +1434,8 @@
         "version": "Verzija",
         "status": "Status",
         "category": "Kategorija",
-        "downloads": "Preuzimanja"
+        "downloads": "Preuzimanja",
+        "memory": "Memorija"
       },
       "risk": {
         "critical": "Kritično",
@@ -1455,9 +1510,13 @@
         "updatedMany_one": "{{count}} dodatak ažuriran",
         "updatedMany_few": "{{count}} dodatka ažurirana",
         "updatedMany_other": "{{count}} dodataka ažurirano",
+        "needsReview_one": "1 plugin traži nove dozvole. Pregledajte ga za ažuriranje.",
+        "needsReview_few": "{{count}} plugin-a traže nove dozvole. Pregledajte svaki za ažuriranje.",
+        "needsReview_other": "{{count}} plugin-a traži nove dozvole. Pregledajte svaki za ažuriranje.",
         "uninstalled": "{{name}} deinstaliran",
         "dataDeleted": "Podaci za {{name}} izbrisani",
-        "failedToStart": "{{name}} se nije mogao pokrenuti. Otvorite ga da vidite zašto."
+        "failedToStart": "{{name}} se nije mogao pokrenuti. Otvorite ga da vidite zašto.",
+        "held": "{{name}} čeka {{minutes}} minuta prije nego što se promjena primijeni, kako bi je drugi administratori mogli vidjeti"
       },
       "errors": {
         "generic": "Nešto je pošlo po zlu",
@@ -1501,6 +1560,9 @@
       "uninstall": "Deinstaliraj",
       "enable": "Omogući",
       "disable": "Onemogući",
+      "disableOnDevice": "Isključi ovdje",
+      "deviceToggleHint": "Isključuje ga samo na ovom računalu. Vaš poslužitelj ga i dalje drži uključenim.",
+      "offOnThisDevice": "Isključeno na ovom računalu. Vaš poslužitelj ga i dalje pokreće.",
       "restart": "Ponovno pokreni",
       "update": "Ažuriraj",
       "updateAll": "Ažuriraj sve",
@@ -1514,6 +1576,28 @@
       "pin": "Zadrži ovu verziju",
       "pinHint": "Zadržava verziju {{version}} i preskače sva ažuriranja dok ovo ne isključite.",
       "pinnedTo": "Fiksirano na verziju {{version}}",
+      "legacy": {
+        "notice_one": "1 dodatak je napravljen za stariju verziju Termixa i ostaje isključen dok se ne ažurira: {{names}}.",
+        "notice_few": "{{count}} dodatka su napravljena za stariju verziju Termixa i ostaju isključena dok se ne ažuriraju: {{names}}.",
+        "notice_other": "{{count}} dodataka je napravljeno za stariju verziju Termixa i ostaju isključena dok se ne ažuriraju: {{names}}.",
+        "why": "Napravljeni su za API dodatka verzije 1, koji je radio unutar poslužitelja. Termix sada pokreće svaki dodatak u vlastitom procesu, pa je svakom potrebna verzija napravljena za API dodatka verzije 2. Ažurirajte službene dodatke ovdje, a od autora zajedničkog dodatka zatražite novu verziju.",
+        "guide": "Kako se dodaci premještaju na API 2",
+        "update_one": "Ažuriraj ga sada",
+        "update_few": "Ažuriraj svih {{count}} sada",
+        "update_other": "Ažuriraj svih {{count}} sada"
+      },
+      "provenance": {
+        "verified": "Izgradnja provjerena",
+        "verifiedHint": "Njezino podrijetlo izgradnje potpisano je radnim tokom objave registra Termixa i odgovara ovoj datoteci. Otvara izgradnju.",
+        "unchecked": "Izgradnja nije provjerena",
+        "uncheckedHint": "Njezino podrijetlo izgradnje nije moglo biti provjereno prilikom preuzimanja. Njezin potpis registra je."
+      },
+      "updateCheck": {
+        "notice_one": "Termix {{version}} je dostupan. 1 dodatak će ostati isključen dok ga ne ažurirate: {{names}}.",
+        "notice_few": "Termix {{version}} je dostupan. {{count}} dodatka će ostati isključena dok ih ne ažurirate: {{names}}.",
+        "notice_other": "Termix {{version}} je dostupan. {{count}} dodataka će ostati isključena dok ih ne ažurirate: {{names}}.",
+        "needs": "{{name}} (zahtijeva Termix {{range}})"
+      },
       "version": "Verzija",
       "versionPickHint": "Instalirajte stariju verziju umjesto najnovije. Ostaje na toj verziji dok je ne otključate.",
       "versionPickHintInstalled": "Prebacite na drugu verziju. Odabir verzije koja nije najnovija fiksira je.",
@@ -1588,7 +1672,13 @@
         "unreachable": "Nije moguće pročitati: {{error}}",
         "filter": "Registar",
         "allRegistries": "Svi registri",
-        "browseHint": "Uključite zajedničke dodatke ili dodajte vlastiti registar na kartici Registri."
+        "browseHint": "Uključite zajedničke dodatke ili dodajte vlastiti registar na kartici Registri.",
+        "looksName": "Komunitarne rasporedi i teme",
+        "looksHint": "Omogućuje rasporedima i temama koji nisu od Termixa da rade izvan sigurnosnog okruženja, kao i službeni. Raspored crta cijelu aplikaciju, pa može vidjeti i raditi sve što vi možete. Instalirajte samo one kojima vjerujete. Osvježite stranicu nakon promjene ove postavke.",
+        "looksConfirmTitle": "Dozvoliti komunitarnim rasporedima da rade izvan sigurnosnog okruženja?",
+        "looksConfirmBody": "Komunitarni raspored ili tema pokrenut će se na stranici s punim pristupom Termix-u kao osoba koja je prijavljena. To može biti rizično. Uključite ovo samo ako vjerujete rasporedima i temama koje instalirate.",
+        "looksConfirm": "Uključi",
+        "looksSaved": "Spremljeno. Osvježite stranicu da se promjene primijene."
       },
       "upToDate": "Sve je ažurirano.",
       "lastChecked": "Zadnja provjera {{time}}",
@@ -1675,8 +1765,30 @@
       "unsupportedHint": "Nijedno izdanje ovog dodatka ne radi na ovoj verziji Termixa. Ažurirajte Termix da biste ga instalirali.",
       "needsTermix": "Zahtijeva Termix {{range}}",
       "showUnsupported": "Prikaži nepodržane ({{count}})",
-      "showMore": "Prikaži još {{count}} (ostalo: {{total}})"
-    }
+      "showMore": "Prikaži još {{count}} (ostalo: {{total}})",
+      "memory": {
+        "summary": "Memorija: {{total}} od {{limit}} | dodaci {{plugins}} | {{running}} pokrenuto",
+        "summaryContainer": "Memorija: {{total}} od {{limit}} | RSS dodataka {{plugins}}, zajednička memorija uračunata u svaki | {{running}} pokrenuto",
+        "lowTitle": "Ovaj poslužitelj ima malo memorije",
+        "lowBody": "Termix i njegovi dodaci koriste {{total}} od {{limit}}. Dajte poslužitelju više memorije ili isključite dodatke koje ne koristite.",
+        "idle": "Neaktivan",
+        "idleHint": "Trenutno ne radi. Pokreće se kada nešto njega treba.",
+        "keptOn": "Ostaje pokrenut: {{reason}}",
+        "stopsWhenIdle": "Zaustavlja se kada je neaktivan"
+      }
+    },
+    "firstLoad": {
+      "title": "Priprema dodataka",
+      "progress": "{{done}} od {{total}}",
+      "hint": "Plugini se pokreću prvi put. Nakon toga, Termix će se odmah otvoriti.",
+      "skip": "Nastavi"
+    },
+    "framesBlocked": "Plugini ne mogu učitati svoje datoteke. Proxy za prijavu ispred Termixa vjerojatno ih blokira.",
+    "framesBlockedHelp": "Kako popraviti",
+    "framesFailed_one": "{{names}} se nije mogao učitati, pa su mu dijelovi skriveni",
+    "framesFailed_few": "{{count}} plugin-a se nije moglo učitati, pa su im dijelovi skriveni: {{names}}",
+    "framesFailed_other": "{{count}} plugin-a se nije moglo učitati, pa su im dijelovi skriveni: {{names}}",
+    "framesFailedReload": "Osvježi"
   },
   "settings": {
     "secretSet": "Postavljeno",
@@ -1753,7 +1865,11 @@
   "rbac": {
     "roles": {
       "admin": "Administrator",
-      "user": "Korisnik"
+      "user": "Korisnik",
+      "viewer": "Gledatelj",
+      "operator": "Operator",
+      "auditor": "Revizor",
+      "helpdesk": "Podrška"
     }
   },
   "tileGrid": {
@@ -1779,5 +1895,80 @@
     },
     "reset": "Poništi",
     "done": "Gotovo"
+  },
+  "diagnostics": {
+    "title": "Dijagnostika",
+    "makeReport": "Izradi izvještaj o dijagnostici",
+    "slowBoot": "Traje predugo? Izradi izvještaj o dijagnostici",
+    "troubleSigningIn": "Problemi s prijavom? Izradi izvještaj o dijagnostici",
+    "reportTab": "Izvještaj",
+    "logsTab": "Server dnevnici",
+    "intro": "Ovo stvara jednu datoteku s onim što Termix treba za pronalaženje problema: greške, dnevnike, stanja dodataka i kako zahtjevi stižu do servera. Preuzmi je i priloži uz GitHub problem ili je pošalji na Discord.",
+    "notAdmin": "Server dnevnici i detalji servera zahtijevaju administratora. Zatraži od svog administratora da također izradi izvještaj ako je problem na serveru.",
+    "signedOut": "Nisi prijavljen, pa je uključena samo dijela preglednika.",
+    "whatHappened": "Što se dogodilo",
+    "whatHappenedHint": "Opcionalno. Što si radio i što je pošlo po zlu?",
+    "include": "Uključi",
+    "adminOnly": "Zahtijeva administratora",
+    "privacy": "Privatnost",
+    "mask": "Sakrij imena i adrese",
+    "maskHint": "IP adrese, imena hostova, korisnička imena i e-mailovi postaju host-1, user-1 i tako dalje. Lozinke, ključevi i tokeni se uvijek uklanjaju.",
+    "domText": "Uključi tekst stranice",
+    "domTextHint": "Dodaje tekst na zaslonu u raspored stranice. Isključeno po zadanim postavkama jer može prikazati tvoje podatke.",
+    "warnOnly": "Samo upozorenja i greške iz server dnevnika",
+    "warnOnlyHint": "Čini datoteku manjom.",
+    "focus": "Dodatak",
+    "focusHint": "Prikazuje ovaj dodatak prvi i prijavljuje problem na njegovom repozitoriju.",
+    "allPlugins": "Svi dodaci",
+    "findings": "Pronađeno provjerama",
+    "preview": "Što će se poslati",
+    "previewCut": "(Pregled se ovdje zaustavlja. Datoteka sadrži sve.)",
+    "cut": "Datoteka je bila veća od 5 MB, pa su najstarije linije dnevnika izrezane.",
+    "footerHint": "Provjeri pregled prije slanja.",
+    "copy": "Kopiraj",
+    "copied": "Izvještaj kopiran",
+    "copyFailed": "Nije moguće kopirati izvještaj",
+    "download": "Preuzmi",
+    "downloaded": "Izvještaj preuzet",
+    "openIssue": "Otvori GitHub problem",
+    "logsSearch": "Pretraži dnevnike",
+    "logsLevel": "Razina",
+    "logsAll": "Sve razine",
+    "logsWarn": "Upozorenja i greške",
+    "logsError": "Greške",
+    "logsPlugin": "Dodatak",
+    "logsCount": "{{count}} linija",
+    "logsFailed": "Nije moguće učitati dnevnike",
+    "logsPause": "Pauziraj",
+    "logsResume": "Nastavi",
+    "logsEmpty": "Još nema linija dnevnika.",
+    "parts": {
+      "server": "Server",
+      "plugins": "Dodaci",
+      "sections": "Detalji dodataka",
+      "logs": "Server dnevnici",
+      "request": "Veza",
+      "probes": "Provjere veze",
+      "errors": "Greške preglednika",
+      "console": "Konzola preglednika",
+      "network": "Mreža",
+      "page": "Preglednik i prozor",
+      "dom": "Raspored stranice",
+      "desktop": "Desktop aplikacija"
+    },
+    "partHints": {
+      "server": "Verzija, baza podataka, SSL i postavljene postavke",
+      "plugins": "Verzije i stanja na poslužitelju i u pregledniku",
+      "sections": "Dodatni detalji koje dodaju aktivni plugini",
+      "logs": "Dnevnik poslužitelja od pokretanja i nedavne linije",
+      "request": "Nazivi zaglavlja koji pokazuju proxy ispred Termixa",
+      "probes": "Testovi koji provjeravaju učitavanje Termixa i datoteka pluginova",
+      "errors": "Neočekivane greške i blokirana učitavanja",
+      "console": "Nedavne linije konzole sa stranice i pluginova",
+      "network": "Nedavni zahtjevi i njihov status",
+      "page": "Preglednik, veličina ekrana i nazivi ključeva pohrane",
+      "dom": "Raspored stranice, bez teksta",
+      "desktop": "Status ažuriranja i vlastiti zapisnik aplikacije"
+    }
   }
 }

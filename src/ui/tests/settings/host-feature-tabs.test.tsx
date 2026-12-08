@@ -3,6 +3,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetInstalledPluginsCache } from "@/hooks/use-installed-plugins";
 import {
   cleanup,
   fireEvent,
@@ -13,6 +14,7 @@ import {
 import type { PluginSummary } from "@/api/plugins-api";
 import {
   hostFeatureTabId,
+  resetHostFeatureTabs,
   syncHostFeatureTabs,
 } from "@/settings/host-feature-tabs";
 import {
@@ -63,11 +65,14 @@ function plugin(overrides: Partial<PluginSummary> = {}): PluginSummary {
 }
 
 beforeEach(() => {
+  resetInstalledPluginsCache();
+  resetHostFeatureTabs();
   resetHostEditorSections();
 });
 
 afterEach(() => {
   cleanup();
+  resetHostFeatureTabs();
   resetHostEditorSections();
 });
 
@@ -225,6 +230,72 @@ describe("syncHostFeatureTabs", () => {
     syncHostFeatureTabs([plugin({ enabled: false })]);
 
     expect(getHostEditorSection(hostFeatureTabId("docker"))).toBeUndefined();
+  });
+
+  it("moves a tab to the defaults editor when the plugin's own section comes later", () => {
+    syncHostFeatureTabs([plugin()]);
+    expect(getHostEditorSection(hostFeatureTabId("docker"))?.defaults).toBe(
+      true,
+    );
+    registerHostEditorSection({
+      id: "docker-own",
+      pluginId: "docker",
+      group: "ssh",
+      order: 40,
+      labelKey: "k",
+      component: () => null,
+    });
+    const tab = getHostEditorSection(hostFeatureTabId("docker"));
+    expect(tab?.defaults).toBe("only");
+    expect(tab?.group).toBe("ssh");
+  });
+
+  it("keeps the manifest host tab in the host editor when the plugin's own section is in a different group", () => {
+    registerHostEditorSection({
+      id: "ftp",
+      pluginId: "file-manager",
+      group: "top",
+      order: 14,
+      labelKey: "ftp.title",
+      visible: (protocols) => !!protocols.enableFtp,
+      component: () => null,
+    });
+    const fileManager = plugin({
+      id: "file-manager",
+      name: "File Manager",
+      contributes: {
+        settings: {
+          host: {
+            editorGroup: "ssh",
+            editorOrder: 60,
+            enableKey: "enableFileManager",
+            enableLabelKey: "settings.host.enable.label",
+            fields: [
+              {
+                key: "scpLegacy",
+                type: "boolean",
+                labelKey: "settings.host.scpLegacy.label",
+              },
+            ],
+          },
+        },
+      },
+    } as Partial<PluginSummary>);
+
+    expect(syncHostFeatureTabs([fileManager])).toEqual([
+      hostFeatureTabId("file-manager"),
+    ]);
+    const tab = getHostEditorSection(hostFeatureTabId("file-manager"));
+    expect(tab?.group).toBe("ssh");
+    expect(tab?.order).toBe(60);
+    expect(tab?.defaults).toBe(true);
+  });
+
+  it("keeps an unchanged tab instead of registering it again", () => {
+    syncHostFeatureTabs([plugin()]);
+    const first = getHostEditorSection(hostFeatureTabId("docker"));
+    syncHostFeatureTabs([plugin()]);
+    expect(getHostEditorSection(hostFeatureTabId("docker"))).toBe(first);
   });
 
   it("registers for a plugin declaring only an enable switch", () => {

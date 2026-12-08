@@ -15,6 +15,7 @@ import type { DisposableBag } from "./disposables.js";
 import * as localFs from "./desktop-local/local-fs.js";
 import { remoteJson, requestHeaders } from "../sync/client/http.js";
 import { spawnLocalPty } from "./desktop-local/local-pty.js";
+import { answeredSync } from "./api1-sync.js";
 
 type AuditFn = (
   action: string,
@@ -64,8 +65,9 @@ export function createPluginDesktopLocal(deps: Deps): PluginDesktopLocal {
   };
 
   return {
-    available: () =>
-      isEmbedded() && manifest.capabilities.includes("desktop:local"),
+    available: answeredSync<PluginDesktopLocal["available"]>(
+      () => isEmbedded() && manifest.capabilities.includes("desktop:local"),
+    ),
 
     pluginFetch: async (origin, subPath, init) => {
       await guard("desktop_local_fetch", "called its own routes");
@@ -74,7 +76,23 @@ export function createPluginDesktopLocal(deps: Deps): PluginDesktopLocal {
         !subPath.startsWith("/") ||
         subPath.startsWith("//") ||
         subPath.includes("\\") ||
+        subPath.includes("#") ||
         /(^|\/)\.\.?(\/|\?|$)/.test(subPath)
+      ) {
+        throw new Error("Invalid plugin route path");
+      }
+      let decodedPath: string;
+      try {
+        decodedPath = decodeURIComponent(subPath.split("?")[0]);
+      } catch {
+        throw new Error("Invalid plugin route path");
+      }
+      if (
+        !decodedPath.startsWith("/") ||
+        decodedPath.startsWith("//") ||
+        decodedPath.includes("\\") ||
+        decodedPath.includes("#") ||
+        /(^|\/)\.\.?(\/|$)/.test(decodedPath)
       ) {
         throw new Error("Invalid plugin route path");
       }
@@ -227,6 +245,14 @@ export function createPluginDesktopLocal(deps: Deps): PluginDesktopLocal {
         await guard("desktop_local_open", "opened a local path", true);
         const result = await mainRequest(
           "shell-open-path",
+          localFs.normalizeLocalPath(path),
+        );
+        if (!result?.success) throw new Error(result?.error ?? "Failed");
+      },
+      openInEditor: async (path) => {
+        await guard("desktop_local_open", "opened a local path", true);
+        const result = await mainRequest(
+          "shell-open-editor",
           localFs.normalizeLocalPath(path),
         );
         if (!result?.success) throw new Error(result?.error ?? "Failed");
