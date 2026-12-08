@@ -146,6 +146,19 @@ jobs:
             git log --format=%B "${upstream_args[@]}" | guard_check_stream || fail=1
           fi
 
+          # ── 1b. Author/committer addresses of the commits this fork wrote ─
+          # Content rules cannot see a commit's identity, so a client whose
+          # user.email was typo'd would stamp every commit it makes and still
+          # pass every other rule. Upstream history is skipped here for the
+          # same reason it is skipped above: those addresses are not ours.
+          if [ -n "$base" ] && [ -n "$head" ]; then
+            git log --format='%ae%n%ce' "${base}..${head}" "${upstream_args[@]}" \
+              | guard_check_identities || fail=1
+          else
+            git log --format='%ae%n%ce' "${upstream_args[@]}" \
+              | guard_check_identities || fail=1
+          fi
+
           # ── 2. PR title + body (content check only) ───────────────────
           if [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ]; then
             { printf '%s\n' "${PR_TITLE:-}"; printf '%s\n' "${PR_BODY:-}"; } | guard_check_stream || fail=1
