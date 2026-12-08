@@ -56,32 +56,9 @@ jobs:
   release:
     needs: build
     if: ${{ github.event_name == 'push' || inputs.publish_release }}
-    runs-on: ubuntu-24.04
     permissions:
       contents: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 1
-
-      - name: Download build artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-          merge-multiple: true
-
-      - name: Publish fork release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          version=$(node -p "require('./package.json').version")
-          tag="v${version}-innotel.${GITHUB_RUN_NUMBER}"
-          echo "Publishing $tag from $GITHUB_SHA"
-          gh release create "$tag" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "Termix ${version} desktop (Innotel build ${GITHUB_RUN_NUMBER})" \
-            --notes "Unsigned fork build of Termix ${version} for Windows, macOS and Linux, built from ${GITHUB_SHA} on GitHub-hosted runners. Upstream signing and notarization are not available in this fork; use these for testing and internal distribution. Started by ${GITHUB_REF_TYPE:-manual} ${GITHUB_REF_NAME:-dispatch}."
-          find artifacts -type f -print0 | xargs -0 -r gh release upload "$tag" --clobber --repo "$GITHUB_REPOSITORY"
+      actions: read
+    uses: ./.github/workflows/publish-release.yml
+    with:
+      run_id: ${{ github.run_id }}
