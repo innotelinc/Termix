@@ -1,0 +1,71 @@
+name: Desktop release (fork)
+
+# The upstream release pipeline is built for Termix-SSH's Blacksmith runners,
+# signing accounts and publishing tokens. This fork builds the same Electron
+# artifacts on GitHub-hosted runners, unsigned, and publishes them as a fork
+# release. Use this workflow instead of the upstream Release workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Platform to build"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - windows
+          - linux
+          - macos
+      publish_release:
+        description: "Create a GitHub release from the artifacts"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    uses: ./.github/workflows/electron.yml
+    with:
+      build_type: ${{ inputs.build_type }}
+      artifact_destination: file
+
+  release:
+    needs: build
+    if: ${{ inputs.publish_release }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish fork release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          tag="v${version}-innotel.${GITHUB_RUN_NUMBER}"
+          echo "Publishing $tag from $GITHUB_SHA"
+          gh release create "$tag" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Termix ${version} desktop (Innotel build ${GITHUB_RUN_NUMBER})" \
+            --notes "Unsigned fork build of Termix ${version} for Windows, macOS and Linux, built from ${GITHUB_SHA} on GitHub-hosted runners. Upstream signing and notarization are not available in this fork; use these for testing and internal distribution."
+          find artifacts -type f -print0 | xargs -0 -r gh release upload "$tag" --clobber --repo "$GITHUB_REPOSITORY"

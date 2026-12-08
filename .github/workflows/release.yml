@@ -38,7 +38,7 @@ concurrency:
 
 jobs:
   prep:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: build
     permissions:
       contents: read
@@ -181,7 +181,7 @@ jobs:
   translate:
     needs: [prep]
     if: ${{ needs.prep.outputs.skip != 'true' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: build
     permissions:
       contents: read
@@ -253,7 +253,7 @@ jobs:
   gate-ref:
     needs: [prep, translate, normalize, sync-main]
     if: ${{ always() && needs.prep.result == 'success' && needs.prep.outputs.skip != 'true' && (needs.translate.result == 'success' || needs.translate.result == 'skipped') && (needs.normalize.result == 'success' || needs.normalize.result == 'skipped') && (needs.sync-main.result == 'success' || needs.sync-main.result == 'skipped') }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     outputs:
@@ -306,7 +306,7 @@ jobs:
   verify-beta:
     needs: [prep, translate, security-gate]
     if: ${{ always() && needs.prep.outputs.channel == 'Beta' && needs.prep.outputs.skip != 'true' && needs.security-gate.result == 'success' && (needs.translate.result == 'success' || needs.translate.result == 'skipped') }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -353,7 +353,7 @@ jobs:
   normalize:
     needs: [prep, translate]
     if: ${{ needs.prep.outputs.channel == 'Stable' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: build
     permissions:
       contents: read
@@ -430,7 +430,7 @@ jobs:
   sync-main:
     needs: [prep, normalize]
     if: ${{ needs.prep.outputs.channel == 'Stable' && needs.prep.outputs.mode != 'Dry run' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: build
     permissions:
       contents: read
@@ -478,7 +478,7 @@ jobs:
   merge-to-main:
     needs: [prep, translate, normalize, sync-main, gate-ref, security-gate]
     if: ${{ always() && needs.prep.result == 'success' && needs.prep.outputs.channel == 'Stable' && needs.security-gate.result == 'success' && (needs.translate.result == 'success' || needs.translate.result == 'skipped') && (needs.normalize.result == 'success' || needs.normalize.result == 'skipped') && (needs.sync-main.result == 'success' || needs.sync-main.result == 'skipped') }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: build
     permissions:
       contents: read
@@ -610,7 +610,7 @@ jobs:
   create-draft:
     needs: [prep, translate, security-gate, verify-beta, merge-to-main]
     if: ${{ always() && needs.prep.result == 'success' && needs.prep.outputs.skip != 'true' && needs.prep.outputs.mode != 'Dry run' && needs.security-gate.result == 'success' && (needs.merge-to-main.result == 'success' || needs.verify-beta.result == 'success') }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: build
     permissions:
       contents: read
@@ -783,7 +783,7 @@ jobs:
   checksums:
     needs: [prep, create-draft, docker, electron-release, flatpak]
     if: ${{ always() && needs.prep.result == 'success' && needs.prep.outputs.skip != 'true' && needs.docker.result == 'success' && needs.electron-release.result == 'success' && needs.flatpak.result == 'success' && (needs.create-draft.result == 'success' || (needs.create-draft.result == 'skipped' && needs.prep.outputs.mode == 'Dry run')) }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: build
     permissions:
       contents: read
@@ -910,7 +910,7 @@ jobs:
   sign-sums:
     needs: [prep, checksums]
     if: ${{ always() && needs.checksums.result == 'success' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: ${{ needs.prep.outputs.mode != 'Dry run' && 'release' || '' }}
     permissions:
       contents: read
@@ -968,7 +968,7 @@ jobs:
         sign-sums,
       ]
     if: ${{ always() && needs.prep.result == 'success' && needs.prep.outputs.skip != 'true' && needs.security-gate.result == 'success' && needs.checksums.result == 'success' && needs.sign-sums.result == 'success' && needs.docker.result == 'success' && needs.electron-release.result == 'success' && needs.flatpak.result == 'success' && (needs.create-draft.result == 'success' || (needs.create-draft.result == 'skipped' && needs.prep.outputs.mode == 'Dry run')) }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: build
     permissions:
       contents: read
@@ -1091,7 +1091,7 @@ jobs:
   flatpak-deploy:
     needs: [prep, publish]
     if: ${{ always() && needs.publish.result == 'success' && needs.prep.outputs.channel == 'Stable' && needs.prep.outputs.mode != 'Dry run' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     permissions:
       pages: write
       id-token: write
@@ -1136,7 +1136,7 @@ jobs:
   cask-commit-back:
     needs: [prep, electron-release, publish]
     if: ${{ always() && needs.publish.result == 'success' && needs.prep.outputs.channel == 'Stable' && needs.prep.outputs.mode != 'Dry run' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: build
     permissions:
       contents: read
@@ -1191,7 +1191,7 @@ jobs:
   prune-betas:
     needs: [prep, publish]
     if: ${{ always() && needs.prep.outputs.channel == 'Stable' && needs.publish.result == 'success' && needs.prep.outputs.mode != 'Dry run' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: build
     permissions: {}
     steps:
@@ -1223,7 +1223,7 @@ jobs:
   docs-merge:
     needs: [prep, publish]
     if: ${{ always() && needs.prep.outputs.channel == 'Stable' && needs.publish.result == 'success' && needs.prep.outputs.mode != 'Dry run' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: build
     permissions: {}
     steps:
@@ -1275,7 +1275,7 @@ jobs:
   docs-refresh:
     needs: [prep, publish, docs-merge]
     if: ${{ always() && needs.prep.outputs.channel == 'Stable' && needs.publish.result == 'success' && needs.prep.outputs.mode != 'Dry run' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: build
     permissions: {}
     steps:
@@ -1297,7 +1297,7 @@ jobs:
   cleanup:
     needs: [prep, merge-to-main, publish, cask-commit-back]
     if: ${{ always() && needs.prep.outputs.channel == 'Stable' && (needs.prep.outputs.mode == 'Everything' || needs.prep.outputs.mode == 'Skip submit') && needs.merge-to-main.result == 'success' && needs.publish.result == 'success' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: build
     permissions: {}
     steps:

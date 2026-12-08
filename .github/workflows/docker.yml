@@ -60,7 +60,7 @@ jobs:
   # the plain tags; minimal and full add a suffix. Dev builds only make full,
   # with every plugin, under the plain dev tags.
   build:
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     environment: build
     timeout-minutes: 20
     permissions:
@@ -100,9 +100,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
 
       - name: Setup Docker Buildx
-        uses: useblacksmith/setup-docker-builder@06dd9c83a5d541274d2e3ac67625560979275267 # v2.3.0
-        with:
-          cache-key: termix-ssh/termix
+        uses: docker/setup-buildx-action@v3
 
       - name: Determine tags
         id: tags
@@ -167,7 +165,7 @@ jobs:
 
       - name: Build and push multi-arch image
         id: build
-        uses: useblacksmith/build-push-action@9b0579bbec7a6cad2f171596c57e7ac1e7658850 # v2.3.0
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: ./docker/Dockerfile
